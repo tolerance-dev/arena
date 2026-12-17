@@ -20,7 +20,8 @@
 		timeouts {
 			read_header 10s
 			read_body 30s
-			write 60s
+			# craving.work answers some requests only after the model finishes, up to 6 minutes.
+			write 7m
 			idle 2m
 		}
 		max_header_size 64KB
@@ -113,4 +114,18 @@ mentor.nualimov.dev {
 	reverse_proxy mentor-web:80 {
 		header_up X-Forwarded-For {client_ip}
 	}
+}
+
+# craving.work (repo tolerance-dev/craving, deploy/deploy.sh there): one container, craving, on tolerance_default,
+# run by the deploy user from ~/craving. DNS is Cloudflare, DNS only. Certificate: Caddy's default ACME.
+craving.work {
+	encode zstd gzip
+	request_body {
+		max_size 16MB
+	}
+	reverse_proxy craving:8737
+}
+
+www.craving.work {
+	redir https://craving.work{uri} permanent
 }
