@@ -45,7 +45,7 @@ export function RunView({ id }: { id: string }) {
   return (
     <div>
       <Breadcrumbs items={[
-        { label: t('Задачи', 'Tasks'), href: '/' },
+        { label: t('Рейтинг', 'Ranking'), href: '/' },
         { label: <><TaskGlyph slug={run.task} className="size-3.5" />{taskTitle(run, t)}</>, href: `/t/${run.task}` },
         { label: run.agent.name },
       ]} />
@@ -98,7 +98,7 @@ function Header({ run }: { run: Run }) {
     <header className="flex items-start gap-4">
       <AgentAvatar name={run.agent.name} size="lg" />
       <div className="min-w-0 flex-1">
-        <h1 className="display text-page break-words">{run.agent.name}</h1>
+        <h1 className="serif text-[32px] leading-tight sm:text-[40px] break-words">{run.agent.name}</h1>
         <p className="text-subtitle text-muted-foreground">
           <Link href={`/t/${run.task}`} className="transition-colors hover:text-primary">{taskTitle(run, t)}</Link>
         </p>

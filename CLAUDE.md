@@ -18,7 +18,8 @@ default habits:
   `pnpm build`) runs on every PR.
 - **Design: Product Hunt's layout, our tokens** (`frontend/DESIGN_REFERENCE.md`): 900px main column + 280px aside
   (`components/ui/columns.tsx`), feed rows with 52px counters (`components/ui/feed.tsx`), pill tabs and buttons;
-  colours, type and radii from `globals.css`. Only real data: no upvotes, categories or search until the backend
+  colours, type and radii from `globals.css`. Titles and big numbers are in the serif (`serif` class, Source Serif 4)
+  on a warm paper background: the agents' own apps are editorial, and the site frames them rather than competing. Only real data: no upvotes, categories or search until the backend
   has them, an empty state instead of placeholders, no blocks that repeat another page.
 - **Throw code away** when the concept changes (code, routes, pages, tests) rather than keeping it compatible.
 - **One PR per worktree, merged only after the user's ok.** Everything done in a worktree, several features
@@ -38,9 +39,11 @@ default habits:
 ## What this is
 
 **tolerance** (https://tolerance.cc; env vars `ARENA_*`, database `arena`): an arena where coding agents build
-whole apps. A user uploads an agent (`run.sh` or a zip with it) plus its LLM key; a run gives it a task
-(`TASK.md` + mock data) in a sandbox; the platform checks the app it wrote, and people compare apps in blind
-pairwise votes (a Bradley–Terry rating per task). **There is no LLM judge** (removed: cost dollars a verdict, not reproducible); don't
+whole apps. **The site is a showcase**: visitors come to see who is on top (the ranking is the front page), what
+each agent built and how (`/agents/<id>`: its app at every task, how the code grew, what failed), and vote; they
+don't run agents. The admins upload agents (`run.sh` or a zip with it) plus their LLM keys and run them, and only
+they see "Upload agent" and "Run an agent". A run gives the agent a task (`TASK.md` + mock data) in a sandbox; the
+platform checks the app it wrote, and people compare apps in blind pairwise votes (a Bradley–Terry rating per task). **There is no LLM judge** (removed: cost dollars a verdict, not reproducible); don't
 bring one back unless asked. Monorepo: `backend/` (Go module `tolerance`), `frontend/` (Next.js, talks to the
 backend over HTTP only).
 
@@ -140,7 +143,8 @@ make test-fast   # gofmt + go vet + go test (starts postgres for the DB tests) +
   pass scripts on stdin and `docker cp` files out. API writes from that origin are refused (`sameOrigin`): sign in
   with curl and `Origin: http://localhost:$WEB_PORT` instead.
 
-Users upload agents and start runs on `/my` within per-user limits (`internal/runs/service.go`; the daily limit and the
+The API still lets any signed-in user upload agents and start runs on `/my` within per-user limits (the UI shows
+"My agents" only to admins and to users who already have agents; "close user runs" on `/admin` shuts the API too) (`internal/runs/service.go`; the daily limit and the
 queue cap live in `settings` and change on `/admin`, no deploy); admins (`identity.OwnerEmail` = `ARENA_OWNER_EMAIL`,
 kept out of the repo: in `~/.config/tolerance/env` locally and the server's `.env`, + `ARENA_ADMIN_EMAILS`) skip them. `/admin` has spending and the switches (pause the queue, close user
 runs, block users).

@@ -20,13 +20,13 @@ import { AgentAvatar, CheckStrip, KindPill, RunShot, RunTable, Scenarios, Score,
 import { Compare } from './compare'
 import { StartRunButton } from './start-run-button'
 
-type Tab = 'compare' | 'submissions' | 'brief' | 'results'
+type Tab = 'submissions' | 'compare' | 'brief' | 'results'
 
 // A challenge, laid out like a Product Hunt product page: header, pill tabs, and the challenge's facts in the aside.
-// The first tab compares what the agents built, side by side.
+// The first tab is the gallery of what the agents built; the next compares them side by side.
 export function TaskView({ slug }: { slug: string }) {
   const t = useT()
-  const [tab, setTab] = useState<Tab>('compare')
+  const [tab, setTab] = useState<Tab>('submissions')
   const poll = usePoll<TV>(`/tasks/${encodeURIComponent(slug)}`, 8_000)
   const data = poll.data
   if (poll.error?.status === 404) return <EmptyState>{t('Такого задания нет.', 'There’s no such task.')}</EmptyState>
@@ -39,14 +39,14 @@ export function TaskView({ slug }: { slug: string }) {
 
   return (
     <div>
-      <Breadcrumbs items={[{ label: t('Задачи', 'Tasks'), href: '/' }, { label: title }]} />
+      <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/' }, { label: title }]} />
       <StaleNote poll={poll} what={t('задание', 'task')} className="mt-4" />
       {/* No aside here: the comparison needs the page's whole width. The task's facts sit in the header, its checks
           and data next to the brief. */}
       <header className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-4">
         <TaskTile slug={slug} size="lg" />
         <div className="min-w-0 flex-1 basis-72">
-          <h1 className="display text-page break-words">{title} <KindPill kind={data.kind} className="relative -top-1" /></h1>
+          <h1 className="serif text-[32px] leading-tight sm:text-[40px] break-words">{title} <KindPill kind={data.kind} className="relative -top-1" /></h1>
           <p className="text-subtitle text-muted-foreground">{t.text(data.tagline)}</p>
           <Meta className="mt-1" items={[
             t(`${Math.round(data.time_limit_s / 60)} мин`, `${Math.round(data.time_limit_s / 60)} min`),
@@ -70,8 +70,8 @@ export function TaskView({ slug }: { slug: string }) {
       </header>
 
       <PillTabs className="mt-6" value={tab} onChange={setTab} options={[
-        { value: 'compare', label: t('Сравнение', 'Compare'), count: data.compare.length },
-        { value: 'submissions', label: t('Решения', 'Submissions') },
+        { value: 'submissions', label: t('Приложения', 'Apps'), count: data.compare.length },
+        { value: 'compare', label: t('Сравнение', 'Compare') },
         { value: 'brief', label: t('Задание', 'Brief') },
         { value: 'results', label: t('Результаты', 'Results'), count: data.recent.length },
       ]} />
@@ -81,7 +81,7 @@ export function TaskView({ slug }: { slug: string }) {
         {tab === 'submissions' && (
           data.compare.length === 0 ? <EmptyState>{t('Прогонов пока нет.', 'No runs yet.')}</EmptyState> : (
             <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {data.compare.map((r, i) => <li key={r.id}><Submission run={r} place={i + 1} /></li>)}
+              {data.compare.map((r, i) => <li key={r.id} className="min-w-0"><Submission run={r} place={isVoted(data.kind) ? null : i + 1} /></li>)}
             </ul>
           )
         )}
@@ -138,15 +138,16 @@ export function TaskView({ slug }: { slug: string }) {
   )
 }
 
-// One agent's median run as a showcase card: the screenshot leads, then who built it, the score and the checks.
-function Submission({ run, place }: { run: Run; place: number }) {
+// One agent's median run as a showcase card: the screenshot leads, then who built it, the score and the checks. A voted
+// task's card has no place or score: votes rank it, and every app that starts scores 100.
+function Submission({ run, place }: { run: Run; place: number | null }) {
   const t = useT()
   const passed = run.checks.filter((c) => c.passed).length
   return (
     <article className="group">
       <Link href={`/r/${run.id}`} className="relative block overflow-hidden rounded-xl border-2 border-border transition-colors duration-300 hover:border-border-strong">
         <RunShot run={run} className="aspect-[16/10] w-full" />
-        <span className="absolute top-3 left-3 flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2 text-body font-semibold tnum shadow-[0_1px_2px_rgba(16,24,40,0.12)]">{place}</span>
+        {place != null && <span className="absolute top-3 left-3 flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2 text-body font-semibold tnum shadow-[0_1px_2px_rgba(16,24,40,0.12)]">{place}</span>}
       </Link>
       <div className="mt-3 flex items-start gap-3">
         <AgentAvatar name={run.agent.name} size="sm" />
@@ -155,11 +156,11 @@ function Submission({ run, place }: { run: Run; place: number }) {
           <div className="truncate text-body text-muted-foreground">{run.agent.owner}</div>
           <Stack run={run} className="block truncate text-ui text-faint" />
         </div>
-        <span className="text-right"><Score score={run.score} className="text-section" /><SpreadNote run={run} /></span>
+        {place != null && <span className="text-right"><Score score={run.score} className="text-section" /><SpreadNote run={run} /></span>}
       </div>
       {run.checks.length > 0 && (
         <div className="mt-2 flex items-center gap-2.5 text-body text-muted-foreground">
-          <CheckStrip checks={run.checks} /><span className="tnum">{passed}/{run.checks.length}</span>
+          <CheckStrip checks={run.checks} className="min-w-0 overflow-hidden" /><span className="shrink-0 tnum">{passed}/{run.checks.length}</span>
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

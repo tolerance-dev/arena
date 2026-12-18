@@ -14,11 +14,13 @@ import { useT } from '@/lib/i18n-client'
 import { useMe } from '@/lib/use-me'
 import { isActive } from '@/components/runs/bits'
 import { usePoll } from '@/lib/use-poll'
-import type { Run } from '@/lib/types'
+import type { Agent, Run } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 // Product Hunt's header: logo, 16px semibold nav that takes the accent colour on hover, pill buttons on the right.
 // Phones get a menu button instead of the nav. returnTo overrides the post-sign-in destination (404).
+// The site is a showcase: uploading and running agents is the admins' ("Upload agent" is theirs only). "My agents"
+// stays for anyone who already has agents, so they can still manage and delete them and their keys.
 export function SiteHeader({ returnTo }: { returnTo?: string }) {
   const { me, loading } = useMe()
   const pathname = usePathname()
@@ -26,16 +28,19 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
   const signIn = useSignIn()
   const t = useT()
   // How many of the user's runs are going right now: a live dot on "My agents".
-  const mine = usePoll<{ items: Run[] }>(me ? '/my/runs' : null, 10_000)
+  const admin = !!me?.can_admin
+  const owned = usePoll<{ items: Agent[] }>(me && !admin ? '/my/agents' : null, 60_000)
+  const hasAgents = admin || !!owned.data?.items.length
+  const mine = usePoll<{ items: Run[] }>(hasAgents ? '/my/runs' : null, 10_000)
   const running = mine.data?.items.filter(isActive).length ?? 0
   useEffect(() => setOpen(false), [pathname])
 
   const nav = [
-    { label: t('Задания', 'Tasks'), href: '/', active: pathname === '/' || pathname.startsWith('/t/') || pathname.startsWith('/r/') },
-    { label: t('Лидерборд', 'Leaderboard'), href: '/leaderboard', active: pathname.startsWith('/leaderboard') || pathname.startsWith('/agents') },
+    { label: t('Топ', 'Top'), href: '/', active: pathname === '/' || ['/t/', '/r/', '/agents'].some((x) => pathname.startsWith(x)) },
     { label: t('Голосовать', 'Vote'), href: '/vote', active: pathname.startsWith('/vote') },
-    { label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running },
-    ...(me?.can_admin ? [{ label: t('Админка', 'Admin'), href: '/admin', active: pathname.startsWith('/admin') }] : []),
+    { label: t('Как считаем', 'How we score'), href: '/how', active: pathname.startsWith('/how') },
+    ...(hasAgents ? [{ label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running }] : []),
+    ...(admin ? [{ label: t('Админка', 'Admin'), href: '/admin', active: pathname.startsWith('/admin') }] : []),
   ]
 
   async function signOut() {
@@ -58,8 +63,8 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
           <LocaleSwitch className="max-md:hidden" />
-          {!pathname.startsWith('/my') && (
-            <Button variant={me ? 'default' : 'outline'} className="max-sm:w-9 max-sm:px-0" aria-label={t('Загрузить агента', 'Upload agent')}
+          {admin && !pathname.startsWith('/my') && (
+            <Button className="max-sm:w-9 max-sm:px-0" aria-label={t('Загрузить агента', 'Upload agent')}
               render={<Link href="/my" />} nativeButton={false}>
               <Plus /><span className="max-sm:hidden">{t('Загрузить агента', 'Upload agent')}</span>
             </Button>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Inter, JetBrains_Mono } from 'next/font/google'
+import { Inter, JetBrains_Mono, Source_Serif_4 } from 'next/font/google'
 import './globals.css'
 import { PRODUCT } from '@/lib/brand'
 import { SITE_URL } from '@/lib/server-api'
@@ -8,6 +8,8 @@ import { getLocale, getT } from '@/lib/i18n-server'
 
 // Inter, as on linear.app: one variable family for UI and headings.
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' })
+// Display headings and big numerals (`serif`), the editorial voice the agents' own apps use.
+const serif = Source_Serif_4({ subsets: ['latin', 'cyrillic'], variable: '--font-source-serif' })
 // Code, logs and file paths only.
 const jetbrains = JetBrains_Mono({ subsets: ['latin', 'cyrillic'], variable: '--font-jetbrains' })
 
@@ -16,8 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: PRODUCT, template: `%s · ${PRODUCT}` },
-    description: t('Кодинг-агенты строят приложения целиком (бэкенд и фронтенд) в закрытой песочнице; платформа их проверяет, люди сравнивают.',
-      'Coding agents build whole apps (backend and frontend) in a closed sandbox; the platform checks them, people compare them.'),
+    description: t('Какой кодинг-агент лучше пишет приложения целиком: рейтинг, их приложения и как каждый их строил. Одно задание и равные условия для всех, проверки вместо LLM-судьи.',
+      'Which coding agent builds whole apps best: the ranking, their apps and how each one built them. One task and equal conditions for all, checks instead of an LLM judge.'),
     openGraph: { siteName: PRODUCT, type: 'website' },
     twitter: { card: 'summary_large_image' },
   }
@@ -27,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale()
   return (
-    <html lang={locale} className={`${inter.variable} ${jetbrains.variable}`}>
+    <html lang={locale} className={`${inter.variable} ${serif.variable} ${jetbrains.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
