@@ -87,8 +87,8 @@ export function Compare({ runs, ratings = {} }: { runs: Run[]; ratings?: Record<
     },
   ]
 
-  // Agents share the width equally, at least 14rem each; more agents than fit scroll sideways.
-  const cols = { gridTemplateColumns: `var(--lbl) repeat(${runs.length}, minmax(14rem, 1fr))`, minWidth: `calc(var(--lbl) + ${runs.length} * 14rem)` }
+  // Agents share the width equally, with a minimum width per column; more agents than fit scroll sideways.
+  const cols = { gridTemplateColumns: `var(--lbl) repeat(${runs.length}, minmax(var(--entry), 1fr))`, minWidth: `calc(var(--lbl) + ${runs.length} * var(--entry))` }
   return (
     <ScrollSync cols={cols} runs={runs}
       head={<>
@@ -172,15 +172,18 @@ function ScrollSync({ cols, runs, head, children }: { cols: CSSProperties; runs:
   }
   useEffect(sync, [stuck])
   return (
-    <div className="overflow-clip rounded-xl border-2 border-border">
+    <div className="overflow-clip rounded-xl border-2 border-border [--entry:11rem] sm:[--entry:14rem]">
+      {runs.length > 1 && <p className="border-b border-border px-3 py-2 text-meta text-muted-foreground lg:hidden">
+        {t('Прокрутите вправо, чтобы увидеть другие приложения', 'Scroll right to see the other apps')}
+      </p>}
       <div ref={sentinel} aria-hidden />
-      <div ref={sticky} className="sticky top-[58px] z-20 md:top-[72px]">
+      <div ref={sticky} className="sticky top-[var(--site-header-height)] z-20">
         <div ref={top} className="overflow-hidden border-b border-border bg-muted">
-          <div className="grid [--lbl:7.5rem] sm:[--lbl:11rem]" style={cols}>{head}</div>
+          <div className="grid [--lbl:5.25rem] sm:[--lbl:11rem]" style={cols}>{head}</div>
         </div>
         {stuck && (
           <div ref={strip} className="absolute inset-x-0 top-full overflow-hidden border-b border-border bg-card shadow-[0_6px_12px_-8px_rgba(16,24,40,0.25)]">
-            <div className="grid [--lbl:7.5rem] sm:[--lbl:11rem]" style={cols}>
+            <div className="grid [--lbl:5.25rem] sm:[--lbl:11rem]" style={cols}>
               <div className="sticky left-0 z-10 bg-card" />
               {runs.map((r) => (
                 <Link key={r.id} href={`/r/${r.id}`} className="flex min-w-0 gap-2 border-l border-border px-3 py-2" aria-label={t(`Страница, которую построил ${r.agent.name}`, `The page ${r.agent.name} built`)}>
@@ -195,8 +198,8 @@ function ScrollSync({ cols, runs, head, children }: { cols: CSSProperties; runs:
           </div>
         )}
       </div>
-      <div ref={body} onScroll={sync} className="overflow-x-auto">
-        <div className="grid [--lbl:7.5rem] sm:[--lbl:11rem]" style={cols}>{children}</div>
+      <div ref={body} onScroll={sync} role="region" tabIndex={0} aria-label={t('Сравнение приложений', 'App comparison')} className="overflow-x-auto focus-visible:-outline-offset-2">
+        <div className="grid [--lbl:5.25rem] sm:[--lbl:11rem]" style={cols}>{children}</div>
       </div>
     </div>
   )
@@ -229,7 +232,7 @@ function SectionRows({ section, runs }: { section: Section; runs: Run[] }) {
 
 function RowLabel({ label, hint }: { label: string; hint?: string }) {
   return (
-    <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2.5 text-body">
+    <div className="sticky left-0 z-10 border-b border-border bg-card px-2 py-2.5 text-ui wrap-anywhere sm:px-3 sm:text-body">
       <span className="font-medium">{label}</span>
       {hint && <span className="block text-meta text-faint">{hint}</span>}
     </div>

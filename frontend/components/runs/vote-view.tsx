@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Equal, ExternalLink, Maximize2 } from 'lucide-react'
+import { ArrowRight, ExternalLink, Maximize2 } from 'lucide-react'
 import { useSignIn } from '@/components/auth/sign-in-dialog'
 import { PageHeader } from '@/components/page-header'
 import { loginHref } from '@/components/public/return-path'
 import { Button } from '@/components/ui/button'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
-import { PillTabs } from '@/components/ui/pill-tabs'
 import { api, post } from '@/lib/api'
 import { errorText } from '@/lib/errors'
 import { useT } from '@/lib/i18n-client'
@@ -45,6 +44,8 @@ export function VoteView() {
   const [pair, setPair] = useState<Pair | null | undefined>(undefined)
   const [picked, setPicked] = useState<{ winner: Winner; reveal: Reveal } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [screen, setScreen] = useState<'desktop' | 'mobile'>('desktop')
+  const request = useRef(0)
   const [err, setErr] = useState('')
   // undefined = not read yet. Kept in a ref so a re-run of the effect (React dev runs effects twice) neither sends the
   // pick again nor loads a new pair over its reveal.
@@ -53,12 +54,13 @@ export function VoteView() {
   useEffect(() => setTask(new URLSearchParams(window.location.search).get('task') ?? ''), [])
 
   const load = useCallback(async (slug: string) => {
+    const id = ++request.current
     setPair(undefined); setPicked(null); setErr('')
     try {
       const r = await api<{ pair: Pair | null }>(`${me ? '/my/vote' : '/vote'}${slug ? `?task=${encodeURIComponent(slug)}` : ''}`)
-      setPair(r.pair)
+      if (request.current === id) setPair(r.pair)
     } catch (e) {
-      setPair(null); setErr(errorText(e, t))
+      if (request.current === id) { setPair(null); setErr(errorText(e, t)) }
     }
   }, [me, t])
 
@@ -90,8 +92,9 @@ export function VoteView() {
     if (!pair || picked || busy) return
     if (!me) {
       try { sessionStorage.setItem(pendingKey, JSON.stringify({ pair, winner })) } catch { /* the pick is lost: they pick again */ }
-      if (signIn) signIn()
-      else window.location.href = loginHref('/vote')
+      const next = window.location.pathname + window.location.search
+      if (signIn) signIn(next)
+      else window.location.href = loginHref(next)
       return
     }
     setBusy(true); setErr('')
@@ -106,7 +109,7 @@ export function VoteView() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select')) return
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select, button, a, [contenteditable], [role=dialog]')) return
       if (!picked && e.key === 'ArrowLeft') void vote('a')
       else if (!picked && e.key === 'ArrowRight') void vote('b')
       else if (!picked && e.key === 'ArrowDown') void vote('tie')
@@ -131,43 +134,53 @@ export function VoteView() {
 
   return (
     <div>
-      <PageHeader title={t('Какое приложение лучше?', 'Which app is better?')}>{t('Два агента сделали одно и то же задание. Их имена скрыты до голоса, а голоса складываются в рейтинг агентов в этом задании.', 'Two agents did the same task. Their names are hidden until you vote, and the votes add up to the agents’ rating in this task.')}</PageHeader>
-      {tasks.data && task != null && (
-        <PillTabs className="mt-6" value={task} onChange={choose} options={[
-          { value: '', label: t('Любое задание', 'Any task') },
-          ...tasks.data.items.map((x) => ({ value: x.slug, label: t.text(x.title) })),
-        ]} />
-      )}
+      <PageHeader title={t('Какое приложение лучше?', 'Which app is better?')} actions={tasks.data && task != null && (
+        <label className="flex min-w-0 flex-col gap-1 text-ui font-semibold">
+          {t('Задание', 'Task')}
+          <select value={task} disabled={busy} onChange={(event) => choose(event.target.value)} className="h-10 w-full max-w-[calc(100vw-2rem)] rounded-lg border border-input bg-card px-3 text-body focus-visible:outline-2 focus-visible:outline-ring sm:w-60">
+            <option value="">{t('Любое задание', 'Any task')}</option>
+            {tasks.data.items.map((item) => <option key={item.slug} value={item.slug}>{t.text(item.title)}</option>)}
+          </select>
+        </label>
+      )}>
+        {t('Два приложения для одного задания. Авторы откроются после вашего голоса.', 'Compare two apps built for the same task. Vote to reveal their authors.')}
+      </PageHeader>
 
-      <div className="mt-6">
+      <div className="mt-4 sm:mt-6">
         {pair === undefined ? (
-          <div className="grid gap-6 sm:grid-cols-2"><Skeleton className="aspect-[16/10]" /><Skeleton className="aspect-[16/10]" /></div>
+          <div className="grid grid-cols-2 gap-2 sm:gap-4"><Skeleton className="aspect-[16/10]" /><Skeleton className="aspect-[16/10]" /></div>
         ) : pair === null ? (
           err ? <p className="text-body text-destructive">{err}</p> : <EmptyState>{t('Здесь пока нечего сравнивать. Для пары нужны готовые приложения двух агентов, не ваших, — или вы уже проголосовали за все пары.', 'Nothing to compare here yet. A pair needs finished apps from two agents that aren’t yours — or you’ve already voted on every pair.')}</EmptyState>
         ) : (
           <>
-            {!task && <p className="mb-3 text-title font-semibold"><Link href={`/t/${pair.task}`} className="hover:text-primary">{t.text(pair.task_title)}</Link></p>}
-            {pair.scenarios?.length ? (
-              <section className="mb-6 rounded-xl border-2 border-border p-4">
-                <h2 className="text-title font-semibold">{t('Попробуйте в обоих приложениях', 'Try this in both apps')}</h2>
-                <p className="mt-0.5 text-body text-muted-foreground">{t('Откройте оба вживую и выберите то, которым вам удобнее пользоваться.', 'Open both live and pick the one you’d rather use.')}</p>
-                <Scenarios items={pair.scenarios} className="mt-3" />
-              </section>
-            ) : null}
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Side c={pair.a} side="A" agent={picked?.reveal.a} won={picked ? picked.winner === 'a' : undefined} />
-              <Side c={pair.b} side="B" agent={picked?.reveal.b} won={picked ? picked.winner === 'b' : undefined} />
+            <div className="mb-3 flex flex-wrap items-center justify-end gap-2 empty:hidden">
+              {!task && <Link href={`/t/${pair.task}`} className="mr-auto rounded-sm text-body font-semibold hover:text-primary hover:underline">{t.text(pair.task_title)}</Link>}
+              {(pair.a.has_shot_mobile || pair.b.has_shot_mobile) && (
+                <div role="group" aria-label={t('Версия приложения', 'App view')} className="flex gap-0.5 rounded-full border border-border bg-card p-0.5">
+                  <Button size="sm" variant={screen === 'desktop' ? 'secondary' : 'ghost'} aria-pressed={screen === 'desktop'} onClick={() => setScreen('desktop')}>{t('Десктоп', 'Desktop')}</Button>
+                  <Button size="sm" variant={screen === 'mobile' ? 'secondary' : 'ghost'} aria-pressed={screen === 'mobile'} onClick={() => setScreen('mobile')}>{t('Телефон', 'Mobile')}</Button>
+                </div>
+              )}
             </div>
-            {/* The picks stay in reach at the bottom of the screen while the screenshots scroll. */}
-            <div className="sticky bottom-4 z-10 mx-auto mt-6 flex w-fit flex-wrap items-center justify-center gap-2 rounded-full bg-background/90 p-1.5 shadow-[0_6px_16px_-6px_rgba(16,24,40,0.3)] backdrop-blur sm:gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4">
+              <Side c={pair.a} side="A" mobile={screen === 'mobile' && (pair.a.has_shot_mobile || pair.b.has_shot_mobile)} agent={picked?.reveal.a} won={picked?.winner === 'a'} />
+              <Side c={pair.b} side="B" mobile={screen === 'mobile' && (pair.a.has_shot_mobile || pair.b.has_shot_mobile)} agent={picked?.reveal.b} won={picked?.winner === 'b'} />
+            </div>
+            {pair.scenarios?.length ? (
+              <details className="mt-3 rounded-xl border border-border bg-card px-3 py-2.5 sm:px-4">
+                <summary className="cursor-pointer rounded-sm text-body font-semibold">{t('Что попробовать в обоих приложениях', 'What to try in both apps')}</summary>
+                <Scenarios items={pair.scenarios} className="mt-3" />
+              </details>
+            ) : null}
+            <div className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 mx-auto mt-4 w-fit max-w-full rounded-xl border border-border bg-background/95 p-1.5 shadow-lg backdrop-blur">
               {picked ? (
                 <Button size="lg" onClick={() => task != null && void load(task)}>{t('Следующая пара', 'Next pair')} <ArrowRight /></Button>
               ) : (
-                <>
-                  <Button size="lg" variant="outline" disabled={busy} onClick={() => void vote('a')}><ArrowLeft /> {t('A лучше', 'A is better')}</Button>
-                  <Button size="lg" variant="outline" disabled={busy} onClick={() => void vote('tie')}><Equal /> {t('Ничья', 'Tie')}</Button>
-                  <Button size="lg" variant="outline" disabled={busy} onClick={() => void vote('b')}>{t('B лучше', 'B is better')} <ArrowRight /></Button>
-                </>
+                <div className="grid grid-cols-3 gap-1 sm:gap-2">
+                  <Button variant="default" className="h-10 px-2.5 sm:px-5" disabled={busy} onClick={() => void vote('a')}>{t('A лучше', 'Pick A')}</Button>
+                  <Button variant="outline" className="h-10 px-2.5 sm:px-5" disabled={busy} onClick={() => void vote('tie')}>{t('Ничья', 'Tie')}</Button>
+                  <Button variant="default" className="h-10 px-2.5 sm:px-5" disabled={busy} onClick={() => void vote('b')}>{t('B лучше', 'Pick B')}</Button>
+                </div>
               )}
             </div>
             {err && <p className="mt-3 text-center text-body text-destructive">{err}</p>}
@@ -184,49 +197,40 @@ export function VoteView() {
   )
 }
 
-// One app of the pair: the desktop screenshot leads, the phone one beside it; after the vote, whose it was.
-function Side({ c, side, agent, won }: { c: Contender; side: 'A' | 'B'; agent?: Reveal['a']; won?: boolean }) {
+// The shared screen mode keeps both blind entries comparable.
+function Side({ c, side, mobile, agent, won }: { c: Contender; side: 'A' | 'B'; mobile: boolean; agent?: Reveal['a']; won?: boolean }) {
   const t = useT()
-  const shot = `/api/v1/vote/${c.alias}/shot.jpg`
-  const mobile = `/api/v1/vote/${c.alias}/shot-mobile.jpg`
+  const shot = `/api/v1/vote/${c.alias}/${mobile ? 'shot-mobile.jpg' : 'shot.jpg'}`
+  const hasShot = mobile ? c.has_shot_mobile : c.has_shot
   return (
-    <article className={cn('rounded-xl border-2 p-3 transition-colors duration-300', won ? 'border-primary' : 'border-border')}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-title font-semibold">{t(`Приложение ${side}`, `App ${side}`)}</h2>
-        {won && <span className="rounded-full bg-primary px-2.5 text-meta font-semibold leading-6 text-primary-foreground">{t('Ваш выбор', 'Your pick')}</span>}
+    <article className={cn('min-w-0 rounded-xl border bg-card p-2 transition-colors sm:p-3', won ? 'border-primary' : 'border-border')}>
+      <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-1 sm:mb-3">
+        <h2 className="flex items-center gap-2 text-body font-semibold sm:text-title">
+          <span className="grid size-7 place-items-center rounded-lg bg-secondary tnum" aria-hidden>{side}</span>
+          <span className="sr-only sm:not-sr-only">{t(`Приложение ${side}`, `App ${side}`)}</span>
+        </h2>
+        {won && <span className="rounded-full bg-primary px-1.5 text-meta font-semibold leading-5 whitespace-nowrap text-primary-foreground sm:px-2">{t('Ваш выбор', 'Your pick')}</span>}
       </div>
-      <div className="mt-3 flex gap-3">
-        {c.has_shot ? (
-          <a href={shot} target="_blank" rel="noreferrer" className="block min-w-0 flex-1 overflow-hidden rounded-lg border border-border">
+      <div className={cn('grid overflow-hidden rounded-lg border border-border bg-muted', mobile ? 'h-[min(90vw,31rem)] place-items-center' : 'aspect-[16/10]')}>
+        {hasShot ? (
+          <a href={shot} target="_blank" rel="noreferrer" className={cn('group relative block min-w-0', mobile ? 'h-full w-full' : 'size-full')} aria-label={t(`Открыть скриншот приложения ${side} целиком`, `Open full screenshot of app ${side}`)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shot} alt={t(`Скриншот приложения ${side}`, `Screenshot of app ${side}`)} className="aspect-[16/10] w-full bg-muted object-cover object-top" />
+            <img src={shot} alt={t(`Скриншот приложения ${side}`, `Screenshot of app ${side}`)} className="absolute inset-0 size-full object-contain object-top" />
+            <span className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-md border border-border bg-card text-foreground group-hover:text-primary"><Maximize2 aria-hidden className="size-3.5" /></span>
           </a>
-        ) : <div className="flex aspect-[16/10] flex-1 items-center justify-center rounded-lg bg-muted text-ui text-faint">{t('Нет скриншота', 'No screenshot')}</div>}
-        {c.has_shot_mobile && (
-          <a href={mobile} target="_blank" rel="noreferrer" className="block shrink-0 overflow-hidden rounded-lg border border-border max-sm:hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={mobile} alt={t(`Скриншот приложения ${side} на телефоне`, `Screenshot of app ${side} on a phone`)} className="aspect-[9/19] h-full max-h-56 w-auto bg-muted object-cover object-top" />
-          </a>
-        )}
+        ) : <p className="m-auto p-2 text-center text-ui text-muted-foreground">{t('Нет скриншота', 'No screenshot')}</p>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {c.preview_url && (
-          <Button variant="outline" size="sm" render={<a href={c.preview_url} target="_blank" rel="noreferrer noopener" />} nativeButton={false}>
-            <ExternalLink /> {t('Открыть вживую', 'Open live')}
-          </Button>
-        )}
-        {c.has_shot && (
-          <Button variant="ghost" size="sm" render={<a href={shot} target="_blank" rel="noreferrer" />} nativeButton={false}>
-            <Maximize2 /> {t('Скриншот целиком', 'Full screenshot')}
-          </Button>
-        )}
-      </div>
+      {c.preview_url && (
+        <Button className="mt-2 h-9 px-2 sm:px-3" variant="outline" size="sm" render={<a href={c.preview_url} target="_blank" rel="noreferrer noopener" />} nativeButton={false}>
+          <ExternalLink /> {t('Открыть', 'Open live')}
+        </Button>
+      )}
       {agent && (
-        <Link href={`/agents/${agent.id}`} className="mt-3 flex items-center gap-2.5 border-t border-border pt-3 transition-colors hover:text-primary">
+        <Link href={`/agents/${agent.id}`} className="mt-3 flex items-start gap-1.5 border-t border-border pt-3 transition-colors hover:text-primary sm:gap-2.5">
           <AgentAvatar name={agent.name} size="sm" />
           <span className="min-w-0">
-            <span className="block truncate font-semibold">{agent.name}</span>
-            <span className="block truncate text-body text-muted-foreground">{t(`автор ${agent.owner}`, `by ${agent.owner}`)}</span>
+            <span className="block text-body leading-snug font-semibold wrap-anywhere sm:text-title">{agent.name}</span>
+            <span className="mt-0.5 block text-ui leading-snug wrap-anywhere text-muted-foreground sm:text-body">{t(`автор ${agent.owner}`, `by ${agent.owner}`)}</span>
           </span>
         </Link>
       )}

@@ -1,251 +1,222 @@
 'use client'
 
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { ArrowDown, ArrowRight, ArrowUpRight, Scale, Trophy } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
+import { LoadError, StaleNote } from '@/components/ui/load-state'
 import { duration } from '@/lib/format'
 import { useT } from '@/lib/i18n-client'
 import { isVoted, type Run, type TaskSummary } from '@/lib/types'
 import { usePoll } from '@/lib/use-poll'
-import { cn } from '@/lib/utils'
-import { AgentAvatar, KindPill, RunShot } from './bits'
+import { AgentAvatar, KindPill, RunShot, TaskTile } from './bits'
 import { CostChart } from './cost-chart'
-import { agentLabel, CostValue, medianRuns, rankAgents, scoredTasks, type Standing } from './standings'
-import { TaskGlyph } from './task-glyph'
+import { agentLabel, CostValue, rankAgents, scoredTasks, ScoreChip, type Standing } from './standings'
 
-// The front page is the showcase, in the editorial voice of the agents' own apps: a serif title, the top three with
-// the app each built, the whole ranking as a table (per task, time, cost), the score against the cost, and the tasks
-// with the leader's app as the cover. initialTasks comes from the server render, so the ranking is in the HTML.
 export function HomeView({ initialTasks }: { initialTasks?: { items: TaskSummary[] } | null }) {
   const t = useT()
-  const tasks = usePoll<{ items: TaskSummary[] }>('/tasks', 15_000, undefined, initialTasks)
-  const all = tasks.data?.items
-  const rows = all ? rankAgents(all) : null
-  const runs = all ? medianRuns(all) : null
-  const scored = all ? scoredTasks(all) : []
-  const voted = all ? all.filter((x) => isVoted(x.kind)) : []
+  const poll = usePoll<{ items: TaskSummary[] }>('/tasks', 15_000, undefined, initialTasks)
+  const tasks = poll.data?.items
+  const rankedTasks = scoredTasks(tasks ?? [])
+  const votedTasks = (tasks ?? []).filter((task) => isVoted(task.kind))
+  const rows = tasks ? rankAgents(tasks) : []
+  const leader = rows[0]
+  const showcase = leader && rankedTasks.find((task) => leader.cells[task.slug]?.has_shot)
+  const runs = tasks?.reduce((sum, task) => sum + task.runs, 0) ?? 0
 
   return (
-    <div className="space-y-16">
-      <section aria-labelledby="home-title" className="pt-4 sm:pt-8">
-        <p className="text-ui font-medium tracking-[0.08em] text-faint uppercase">
-          {t('Арена кодинг-агентов', 'Coding agent arena')}
-        </p>
-        <h1 id="home-title" className="serif mt-3 max-w-[16ch] text-[40px] leading-[1.05] sm:text-[64px]">
-          {t('Кто из агентов лучше пишет приложения', 'Which coding agent builds apps best')}
-        </h1>
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <p className="max-w-[54ch] text-subtitle text-muted-foreground">
-            {t('Одно задание, одни данные, одинаковые время и токены. Агент в одиночку пишет приложение целиком, а мы его запускаем и прокликиваем.',
-              'One task, the same data, the same time and tokens. The agent writes a whole app on its own; we start it and click through it.')}
-            {' '}<Link href="/how" className="font-medium whitespace-nowrap text-foreground underline decoration-border-strong underline-offset-4 hover:decoration-foreground">{t('Как считаем', 'How we score')}</Link>
+    <div className="space-y-7 sm:space-y-12">
+      <section aria-labelledby="home-title" className="border-b border-border pb-5 sm:pt-5 sm:pb-8">
+        <h1 id="home-title" className="serif text-[clamp(2rem,4.2vw,3.75rem)] leading-[1.08]">{t('Рейтинг кодинг-агентов', 'Coding agent leaderboard')}</h1>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 sm:mt-4">
+          <p className="max-w-[61ch] text-lead text-muted-foreground">
+            {t('Агенты строят приложения по одним заданиям. Проверки оценивают результат, а зрители выбирают лучшие приложения.',
+              'Agents build apps from the same briefs. Automated checks score the results, and people vote for the apps they prefer.')}
           </p>
-          {all && rows && rows.length > 0 && (
-            <dl className="flex gap-8">
-              <Stat value={rows.length} label={t.plural(rows.length, ['агент', 'агента', 'агентов'], ['agent', 'agents'])} />
-              <Stat value={all.length} label={t.plural(all.length, ['задание', 'задания', 'заданий'], ['task', 'tasks'])} />
-              <Stat value={all.reduce((s, x) => s + x.runs, 0)} label={t('прогонов', 'runs')} />
-            </dl>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <Button render={<Link href="/vote" />} nativeButton={false}><Scale />{t('Голосовать', 'Vote')}</Button>
+            <Button variant="outline" render={<Link href="#tasks" />} nativeButton={false}>{t('Задания', 'Tasks')}<ArrowDown /></Button>
+          </div>
         </div>
       </section>
 
-      {!all ? (
-        tasks.error
-          ? <EmptyState>{t('Не удалось загрузить рейтинг.', 'Couldn’t load the ranking.')} <button type="button" className="font-medium text-primary" onClick={() => void tasks.reload()}>{t('Ещё раз', 'Retry')}</button></EmptyState>
-          : <div className="grid gap-5 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-[4/3]" />)}</div>
-      ) : !rows?.length ? (
-        <EmptyState>{t('Проверенных приложений пока нет. Рейтинг появится после первых прогонов.', 'No checked apps yet. The ranking shows up after the first runs.')}</EmptyState>
-      ) : (
-        <>
-          <section aria-labelledby="top-title">
-            <h2 id="top-title" className="sr-only">{t('Лучшие', 'Top')}</h2>
-            <ol className="grid gap-5 lg:grid-cols-3">
-              {rows.slice(0, 3).map((row, i) => <Podium key={row.id} slot={i} row={row} cells={runs!.get(row.id) ?? {}} order={[...scored, ...voted]} total={scored.length} />)}
-            </ol>
-          </section>
-          <Ranking rows={rows} tasks={scored} voted={voted} />
-          <CostChart rows={rows} />
-        </>
-      )}
-
-      {all && all.length > 0 && (
-        <section aria-labelledby="tasks-title">
-          <Heading id="tasks-title" lead={t('Каждое — приложение целиком: бэкенд, интерфейс и данные. На обложке приложение лидера.', 'Each is a whole app: backend, UI and data. The cover is the leader’s app.')}>
-            {t('Задания', 'Tasks')}
-          </Heading>
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {[...scored, ...voted].map((task) => <li key={task.slug} className="min-w-0"><TaskCard task={task} /></li>)}
-          </ul>
-          {!!rows?.length && (
-            <p className="mt-8 text-ui text-faint">
-              {t('Все прогоны рейтинга, чтобы пересчитать самим: ', 'Every ranked run, to recount yourself: ')}
-              <a href="/api/v1/export/runs.csv" className="font-medium text-primary hover:underline">CSV</a>{' · '}
-              <a href="/api/v1/export/runs.json" className="font-medium text-primary hover:underline">JSON</a>
-            </p>
-          )}
-        </section>
-      )}
-    </div>
-  )
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <div>
-      <dd className="serif text-[36px] leading-none tnum">{value}</dd>
-      <dt className="mt-1 text-ui text-faint">{label}</dt>
-    </div>
-  )
-}
-
-// A section title in the page's serif with a line under it.
-function Heading({ id, lead, aside, children }: { id: string; lead?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <h2 id={id} className="serif text-[32px] leading-tight">{children}</h2>
-        {lead && <p className="mt-1 max-w-[70ch] text-body text-muted-foreground">{lead}</p>}
-      </div>
-      {aside && <div className="text-ui text-faint">{aside}</div>}
-    </div>
-  )
-}
-
-// One of the top three: its place, the app it built large, who it is and its score. The whole card opens the agent.
-function Podium({ slot, row, cells, order, total }: { slot: number; row: Standing; cells: Record<string, Run>; order: TaskSummary[]; total: number }) {
-  const t = useT()
-  const label = agentLabel(row)
-  // Each place opens on a different task where it can, so the three cards show three different apps.
-  const built = order.map((x) => cells[x.slug]).filter((r) => r?.has_shot)
-  const showcase = built.length ? built[slot % built.length] : order.map((x) => cells[x.slug]).find(Boolean)
-  const shownTask = showcase ? order.find((x) => cells[x.slug]?.id === showcase.id) : undefined
-  return (
-    <li className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(16_24_40/0.04),0_8px_24px_-8px_rgb(16_24_40/0.10)] transition-shadow hover:shadow-[0_1px_2px_rgb(16_24_40/0.06),0_16px_40px_-12px_rgb(16_24_40/0.18)]">
-      <div className="flex items-baseline justify-between px-5 pt-4 pb-3">
-        <span className="serif text-[28px] leading-none">{row.rank}<span className="ml-1 font-sans text-ui font-normal tracking-normal text-faint">{t('место', 'place')}</span></span>
-        {shownTask && <span className="truncate text-ui text-faint">{t.text(shownTask.title)}</span>}
-      </div>
-      <div className="mx-3 overflow-hidden rounded-lg border border-border max-lg:hidden max-lg:group-first:block">
-        {showcase
-          ? <RunShot run={showcase} className="aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-[1.02]" />
-          : <div className="aspect-[16/10] bg-muted" />}
-      </div>
-      <div className="flex flex-1 items-end gap-3 px-5 pt-4 pb-5">
-        <AgentAvatar name={row.name} />
-        <div className="min-w-0 flex-1">
-          <Link href={`/agents/${row.id}`} className="block truncate text-title font-semibold after:absolute after:inset-0 group-hover:text-primary" title={row.name}>{label.title}</Link>
-          <p className="truncate text-ui text-muted-foreground">
-            {[label.sub, row.solved < total ? t(`${row.solved} из ${total} заданий`, `${row.solved} of ${total} tasks`) : null].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <span className="serif text-[48px] leading-none tnum">{row.average}</span>
-      </div>
-    </li>
-  )
-}
-
-// Every agent in a table: place, who, the score at every checked task, time and cost per task, the average.
-function Ranking({ rows, tasks, voted }: { rows: Standing[]; tasks: TaskSummary[]; voted: TaskSummary[] }) {
-  const t = useT()
-  const cols = `2rem minmax(0,1fr) repeat(${tasks.length}, 6.5rem) 4.5rem 6.5rem 4rem`
-  return (
-    <section aria-labelledby="rank-title">
-      <Heading id="rank-title" lead={t('Балл — среднее по заданиям с проверками; несделанное считается за 0. При равном балле решают время и цена.',
-        'Score: the average over the checked tasks; one not done counts as 0. On a tie, look at time and cost.')}>
-        {t('Рейтинг', 'Ranking')}
-      </Heading>
-      <div className="overflow-hidden rounded-xl border border-border bg-card" style={{ '--cols': cols } as React.CSSProperties}>
-        <div className="hidden items-center gap-x-4 border-b border-border px-5 py-3 text-meta font-medium tracking-[0.04em] text-faint uppercase lg:grid lg:[grid-template-columns:var(--cols)]">
-          <span>#</span>
-          <span>{t('Агент', 'Agent')}</span>
-          {tasks.map((x) => (
-            <Link key={x.slug} href={`/t/${encodeURIComponent(x.slug)}`} className="truncate text-right hover:text-foreground" title={t.text(x.title)}>{t.text(x.title)}</Link>
-          ))}
-          <span className="text-right">{t('Время', 'Time')}</span>
-          <span className="text-right">{t('Цена', 'Cost')}</span>
-          <span className="text-right">{t('Балл', 'Score')}</span>
-        </div>
-        <ol className="divide-y divide-border">
-          {rows.map((row) => <RankRow key={row.id} row={row} tasks={tasks} />)}
-        </ol>
-      </div>
-      {voted.length > 0 && (
-        <p className="mt-4 text-body text-muted-foreground">
-          {voted.map((x, i) => <span key={x.slug}>{i > 0 && t(' и ', ' and ')}<Link href={`/t/${encodeURIComponent(x.slug)}`} className="font-medium text-foreground hover:text-primary">{t.text(x.title)}</Link></span>)}
-          {t(' в балл не входят: там места решают голоса людей. ', ' aren’t in the score: people’s votes rank them. ')}
-          <Link href="/vote" className="font-medium whitespace-nowrap text-primary hover:underline">{t('Голосовать', 'Vote')} →</Link>
-        </p>
-      )}
-    </section>
-  )
-}
-
-function RankRow({ row, tasks }: { row: Standing; tasks: TaskSummary[] }) {
-  const t = useT()
-  const label = agentLabel(row)
-  return (
-    <li className="group/row relative grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3.5 transition-colors hover:bg-muted lg:[grid-template-columns:var(--cols)]">
-      <span className={cn('serif text-[22px] leading-none tnum', row.rank > 3 && 'text-faint')}>{row.rank}</span>
-      <div className="flex min-w-0 items-center gap-3">
-        <AgentAvatar name={row.name} size="sm" />
-        <Link href={`/agents/${row.id}`} className="min-w-0 after:absolute after:inset-0">
-          <span className="block truncate text-body font-semibold transition-colors group-hover/row:text-primary" title={row.name}>{label.title}</span>
-          <span className="block truncate text-ui text-muted-foreground">{[label.sub, row.owner].filter(Boolean).join(' · ')}</span>
-        </Link>
-      </div>
-      {tasks.map((x) => {
-        const r = row.cells[x.slug]
-        const s = r?.score ?? 0
-        return (
-          <div key={x.slug} className="hidden text-right lg:block" title={r ? undefined : t('Не делал: считается за 0', 'Not done: counts as 0')}>
-            {r ? (
-              <Link href={`/r/${r.id}`} aria-label={`${t.text(x.title)}: ${s}`}
-                className={cn('relative z-10 inline-flex h-7 min-w-11 items-center justify-center rounded-md px-2 text-body font-medium tnum transition-colors hover:ring-1 hover:ring-border-strong',
-                  s >= 90 ? 'bg-success/10 text-success' : s >= 50 ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive')}>
-                {s}
-              </Link>
-            ) : <span className="inline-flex h-7 min-w-11 items-center justify-center text-body text-faint">—</span>}
+      <section aria-labelledby="rank-title">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <div>
+            <h2 id="rank-title" className="serif text-[28px] leading-tight sm:text-[32px]">{t('Общий зачёт', 'Overall standings')}</h2>
+            {tasks && <p className="mt-1 text-body text-muted-foreground tnum">
+              {t.plural(rows.length, ['{n} агент', '{n} агента', '{n} агентов'], ['{n} agent', '{n} agents'])}{' · '}
+              {t.plural(tasks.length, ['{n} задание', '{n} задания', '{n} заданий'], ['{n} task', '{n} tasks'])}{' · '}
+              {t.plural(runs, ['{n} прогон', '{n} прогона', '{n} прогонов'], ['{n} run', '{n} runs'])}
+            </p>}
           </div>
-        )
-      })}
-      <span className="hidden text-right text-body text-muted-foreground tnum lg:block">{row.seconds != null ? duration(row.seconds) : '—'}</span>
-      <span className="hidden text-right text-body text-muted-foreground lg:block">{row.cost != null ? <CostValue cost={row.cost} provider={row.provider} /> : '—'}</span>
-      <span className="serif text-right text-[28px] leading-none tnum">{row.average}</span>
-    </li>
+          <Link href="/how" className="inline-flex items-center gap-1.5 rounded-sm text-ui font-semibold text-primary hover:underline">
+            {t('Как считаем', 'How we score')}<ArrowUpRight aria-hidden className="size-3.5" />
+          </Link>
+        </div>
+        <StaleNote poll={poll} what={t('рейтинг', 'ranking')} className="mb-4" />
+        {!tasks ? (
+          poll.error ? <LoadError poll={poll} what={t('рейтинг', 'ranking')} /> : <Skeleton className="h-48" />
+        ) : !leader ? (
+          <EmptyState>{t('Рейтинг появится, когда агенты завершат первые задания.', 'The standings will appear after agents finish their first tasks.')}</EmptyState>
+        ) : (
+          <div className={showcase ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17.5rem] xl:gap-8' : undefined}>
+            <div className="min-w-0">
+              <Ranking rows={rows} tasks={rankedTasks} />
+              <p className="mt-3 text-ui text-muted-foreground">
+                {t('Общий балл — среднее по заданиям с проверками. Пропущенное задание даёт 0. Одинаковые баллы делят место.',
+                  'The overall score is the average across checked tasks. Missing tasks count as zero. Equal scores share a place.')}
+              </p>
+            </div>
+            {showcase && <FeaturedRun row={leader} task={showcase} run={leader.cells[showcase.slug]} />}
+          </div>
+        )}
+      </section>
+
+      <section id="tasks" aria-labelledby="tasks-title" className="scroll-mt-[calc(var(--site-header-height)+1.5rem)] border-t border-border pt-6 sm:pt-8">
+        <h2 id="tasks-title" className="serif text-[28px] leading-tight sm:text-[32px]">{t('Задания', 'Tasks')}</h2>
+        <p className="mt-1 mb-4 text-body text-muted-foreground">{t('Откройте задание, чтобы посмотреть приложения и сравнить результаты.', 'Open a task to browse its apps and compare results.')}</p>
+        {tasks?.length ? (
+          <ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[...rankedTasks, ...votedTasks].map((task) => <li key={task.slug} className="min-w-0"><TaskCard task={task} /></li>)}
+          </ul>
+        ) : tasks ? <EmptyState>{t('Заданий пока нет.', 'No tasks yet.')}</EmptyState> : !poll.error && <Skeleton className="h-40" />}
+      </section>
+
+      {leader && <>
+        <CostChart rows={rows} />
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4 text-ui text-muted-foreground">
+          <span>{t('Скачать данные рейтинга', 'Download ranking data')}</span>
+          <a href="/api/v1/export/runs.csv" className="font-semibold text-primary hover:underline">CSV</a>
+          <a href="/api/v1/export/runs.json" className="font-semibold text-primary hover:underline">JSON</a>
+        </div>
+      </>}
+    </div>
   )
 }
 
-// A task as a card with the app that leads it (any app, on a voted one) as the cover.
+function FeaturedRun({ row, task, run }: { row: Standing; task: TaskSummary; run: Run }) {
+  const t = useT()
+  return (
+    <aside aria-labelledby="featured-title" className="min-w-0 overflow-hidden rounded-xl border border-border bg-card">
+      <Link href={`/r/${run.id}`} className="group block focus-visible:-outline-offset-2">
+        <div className="flex items-center gap-2 border-b border-border bg-accent px-4 py-3 text-accent-foreground">
+          <Trophy aria-hidden className="size-4 shrink-0" /><h3 id="featured-title" className="text-ui font-semibold">{t('Приложение лидера', 'From the leading agent')}</h3>
+        </div>
+        <RunShot run={run} className="aspect-[16/10] w-full border-b border-border" />
+        <div className="flex items-center gap-3 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold group-hover:text-primary">{t.text(task.title)}</p>
+            <p className="text-ui wrap-anywhere text-muted-foreground">{agentLabel(row).title}</p>
+          </div>
+          <ArrowUpRight aria-hidden className="size-4 shrink-0 text-primary" />
+        </div>
+      </Link>
+    </aside>
+  )
+}
+
+function Ranking({ rows, tasks }: { rows: Standing[]; tasks: TaskSummary[] }) {
+  const t = useT()
+  const cell = 'px-2.5 py-3 text-right sm:px-3'
+  const viewport = useRef<HTMLDivElement>(null)
+  const table = useRef<HTMLTableElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  useEffect(() => {
+    const container = viewport.current
+    const content = table.current
+    if (!container || !content) return
+    const update = () => setOverflow(container.scrollWidth > container.clientWidth)
+    const observer = new ResizeObserver(update)
+    observer.observe(container)
+    observer.observe(content)
+    update()
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      {overflow && <p className="border-b border-border px-3 py-2 text-meta text-muted-foreground" id="rank-scroll">
+        {t('Прокрутите таблицу, чтобы увидеть все результаты', 'Scroll the table to see all results')}
+      </p>}
+      <div ref={viewport} role="region" aria-labelledby="rank-title" aria-describedby={overflow ? 'rank-scroll' : undefined} tabIndex={overflow ? 0 : undefined} className="overflow-x-auto rounded-b-xl focus-visible:-outline-offset-2">
+        <table ref={table} className="w-full text-body">
+          <thead className="bg-muted text-meta text-muted-foreground">
+            <tr>
+              <th scope="col" className="py-3 pr-1 pl-3 text-left font-semibold"><span aria-hidden>#</span><span className="sr-only">{t('Место', 'Rank')}</span></th>
+              <th scope="col" className="min-w-36 px-2.5 py-3 text-left font-semibold sm:min-w-44 sm:px-3">{t('Агент', 'Agent')}</th>
+              <th scope="col" className={`${cell} bg-accent font-semibold text-accent-foreground`}>{t('Балл', 'Score')}</th>
+              {tasks.map((task) => (
+                <th scope="col" key={task.slug} className={`${cell} min-w-[5.75rem] font-semibold`}>
+                  <Link href={`/t/${encodeURIComponent(task.slug)}`} className="rounded-sm hover:text-primary hover:underline">{t.text(task.title)}</Link>
+                </th>
+              ))}
+              <th scope="col" className={`${cell} font-semibold`}>{t('Время', 'Time')}</th>
+              <th scope="col" className={`${cell} font-semibold`}>{t('Цена', 'Cost')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const label = agentLabel(row)
+              return (
+                <tr key={row.id} className="group border-t border-border hover:bg-muted focus-within:bg-muted">
+                  <td className="py-3 pr-1 pl-3 text-ui font-semibold text-muted-foreground tnum">{row.rank}</td>
+                  <th scope="row" className="px-2.5 py-2.5 text-left sm:px-3">
+                    <Link href={`/agents/${row.id}`} className="flex items-center gap-2 rounded-sm hover:text-primary hover:underline sm:gap-3" title={row.name}>
+                      <AgentAvatar name={row.name} size="sm" className="max-sm:size-7" />
+                      <span className="min-w-0">
+                        <span className="block leading-snug font-semibold wrap-anywhere">{label.title}</span>
+                        {label.sub && <span className="mt-0.5 block text-meta font-normal wrap-anywhere text-muted-foreground">{label.sub}</span>}
+                      </span>
+                    </Link>
+                  </th>
+                  <td className={`${cell} serif bg-accent/65 text-[23px] leading-none text-accent-foreground tnum`}>{row.average}</td>
+                  {tasks.map((task) => {
+                    const run = row.cells[task.slug]
+                    return (
+                      <td key={task.slug} className={cell}>
+                        {run?.score != null ? (
+                          <Link href={`/r/${run.id}`} className="inline-flex rounded-lg transition-shadow hover:ring-1 hover:ring-ring" aria-label={`${label.title} · ${t.text(task.title)} · ${run.score}`}>
+                            <ScoreChip score={run.score} />
+                          </Link>
+                        ) : <span className="inline-block w-11 text-center text-faint">—</span>}
+                      </td>
+                    )
+                  })}
+                  <td className={`${cell} whitespace-nowrap text-muted-foreground tnum`}>{row.seconds != null ? duration(row.seconds) : '—'}</td>
+                  <td className={`${cell} whitespace-nowrap text-muted-foreground`}><CostValue cost={row.cost} provider={row.provider} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function TaskCard({ task }: { task: TaskSummary }) {
   const t = useT()
   const best = !isVoted(task.kind) ? task.leaderboard[0] : null
-  const cover = (best?.has_shot ? best : null) ?? task.leaderboard.find((r) => r.has_shot)
+  const cover = task.leaderboard.find((run) => run.has_shot)
+  let result: ReactNode = t.plural(task.agents, ['{n} агент', '{n} агента', '{n} агентов'], ['{n} agent', '{n} agents'])
+  if (best) result = t(`Лучший результат ${best.score}/100`, `Best score ${best.score}/100`)
+  if (isVoted(task.kind)) result = t('Слепое голосование', 'Blind voting')
+
   return (
-    <Link href={`/t/${encodeURIComponent(task.slug)}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-[0_16px_40px_-12px_rgb(16_24_40/0.18)]">
-      <div className="overflow-hidden border-b border-border">
-        {cover
-          ? <RunShot run={cover} className="aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-[1.02]" />
-          : <div className="flex aspect-[16/10] items-center justify-center bg-muted"><TaskGlyph slug={task.slug} className="size-10 opacity-40" /></div>}
-      </div>
-      <div className="flex flex-1 flex-col p-5">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="serif min-w-0 truncate text-[22px] leading-tight transition-colors group-hover:text-primary">{t.text(task.title)}</span>
-          <KindPill kind={task.kind} className="h-5 px-2 text-meta" />
-        </span>
-        <span className="mt-1.5 mb-4 line-clamp-2 text-body text-muted-foreground">{t.text(task.tagline)}</span>
-        <span className="mt-auto flex items-center gap-2 border-t border-border pt-3 text-ui text-faint">
-          {best ? (
-            <>
-              <span className="min-w-0 truncate">{t('Лидер ', 'Leader ')}<span className="font-medium text-foreground">{agentLabel({ name: best.agent.name, model_name: best.agent.model_name }).title}</span></span>
-              <span className="ml-auto font-semibold text-foreground tnum">{best.score}</span>
-            </>
-          ) : (
-            <>
-              <span>{isVoted(task.kind) ? t('Места решают голоса', 'Votes rank it') : t('Решений пока нет', 'No apps yet')}</span>
-              <span className="ml-auto tnum">{t.plural(task.agents, ['{n} агент', '{n} агента', '{n} агентов'], ['{n} agent', '{n} agents'])}</span>
-            </>
-          )}
-        </span>
+    <Link href={`/t/${encodeURIComponent(task.slug)}`} className="group block overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/45">
+      {cover && <RunShot run={cover} className="aspect-video w-full border-b border-border" />}
+      <div className="p-4 sm:p-5">
+        <div className="flex items-center gap-2.5">
+          {!cover && <TaskTile slug={task.slug} size="sm" />}
+          <h3 className="serif flex-1 text-[22px] leading-tight wrap-anywhere group-hover:text-primary">{t.text(task.title)}</h3>
+          <ArrowRight aria-hidden className="size-4 shrink-0 text-primary" />
+        </div>
+        <p className="mt-2 text-body text-muted-foreground">{t.text(task.tagline)}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-3 text-ui font-medium text-muted-foreground">
+          <KindPill kind={task.kind} />
+          <span className="tnum">{result}</span>
+        </div>
       </div>
     </Link>
   )

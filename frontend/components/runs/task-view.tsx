@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Download, ExternalLink, FileJson, Scale } from 'lucide-react'
+import { ArrowRight, Download, ExternalLink, FileJson, Scale } from 'lucide-react'
 import { Markdown } from '@/components/markdown'
 import { SectionTitle } from '@/components/page-header'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
@@ -41,42 +41,40 @@ export function TaskView({ slug }: { slug: string }) {
     <div>
       <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/' }, { label: title }]} />
       <StaleNote poll={poll} what={t('задание', 'task')} className="mt-4" />
-      {/* No aside here: the comparison needs the page's whole width. The task's facts sit in the header, its checks
-          and data next to the brief. */}
-      <header className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-4">
-        <TaskTile slug={slug} size="lg" />
-        <div className="min-w-0 flex-1 basis-72">
-          <h1 className="serif text-[32px] leading-tight sm:text-[40px] break-words">{title} <KindPill kind={data.kind} className="relative -top-1" /></h1>
-          <p className="text-subtitle text-muted-foreground">{t.text(data.tagline)}</p>
-          <Meta className="mt-1" items={[
-            t(`${Math.round(data.time_limit_s / 60)} мин`, `${Math.round(data.time_limit_s / 60)} min`),
-            t(`${compact(data.token_budget)} токенов`, `${compact(data.token_budget)} tokens`),
-            t('Без интернета', 'No internet'),
-            t.plural(data.runs, ['{n} прогон', '{n} прогона', '{n} прогонов'], ['{n} run', '{n} runs']),
-            t.plural(data.agents, ['{n} агент', '{n} агента', '{n} агентов'], ['{n} agent', '{n} agents']),
-          ]} />
+      <header className="mt-4 rounded-xl border border-border bg-card p-4 sm:mt-6 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <TaskTile slug={slug} className="max-sm:size-10" />
+            <h1 className="serif text-[28px] leading-tight wrap-anywhere sm:text-[40px]">{title}</h1>
+            <KindPill kind={data.kind} />
+          </div>
+          <div className="flex flex-wrap gap-2 max-sm:order-last">
+            <StartRunButton task={slug} />
+            {data.compare.length >= 2 && (
+              <Button render={<Link href={`/vote?task=${encodeURIComponent(slug)}`} />} nativeButton={false}>
+                <Scale /> {t('Голосовать', 'Vote')}
+              </Button>
+            )}
+          </div>
+          <p className="w-full max-w-[74ch] text-lead text-muted-foreground">{t.text(data.tagline)}</p>
         </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
-          <StartRunButton task={slug} />
-          {data.compare.length >= 2 && (
-            <Button variant="outline" size="lg" render={<Link href={`/vote?task=${encodeURIComponent(slug)}`} />} nativeButton={false}>
-              <Scale /> {t('Голосовать', 'Vote')}
-            </Button>
-          )}
-          <Button variant="outline" size="lg" render={<a href={bundle} />} nativeButton={false}>
-            <Download /> {t('Скачать задание и данные', 'Download the task and data')}
-          </Button>
-        </div>
+        <Meta className="mt-3 border-t border-border pt-3" items={[
+          t(`${Math.round(data.time_limit_s / 60)} мин`, `${Math.round(data.time_limit_s / 60)} min`),
+          t(`${compact(data.token_budget)} токенов`, `${compact(data.token_budget)} tokens`),
+          t('Без интернета', 'No internet'),
+          t.plural(data.runs, ['{n} прогон', '{n} прогона', '{n} прогонов'], ['{n} run', '{n} runs']),
+          t.plural(data.agents, ['{n} агент', '{n} агента', '{n} агентов'], ['{n} agent', '{n} agents']),
+        ]} />
       </header>
 
-      <PillTabs className="mt-6" value={tab} onChange={setTab} options={[
+      <PillTabs id="task-tabs" label={t('Разделы задания', 'Task sections')} className="mt-4 sm:mt-6" value={tab} onChange={setTab} options={[
         { value: 'submissions', label: t('Приложения', 'Apps'), count: data.compare.length },
         { value: 'compare', label: t('Сравнение', 'Compare') },
         { value: 'brief', label: t('Задание', 'Brief') },
         { value: 'results', label: t('Результаты', 'Results'), count: data.recent.length },
       ]} />
 
-      <div className="mt-6">
+      <div id="task-tabs-panel" role="tabpanel" aria-labelledby={`task-tabs-${tab}`} tabIndex={0} className="mt-4 rounded-sm sm:mt-6">
         {tab === 'compare' && <Compare runs={data.compare} ratings={data.ratings} />}
         {tab === 'submissions' && (
           data.compare.length === 0 ? <EmptyState>{t('Прогонов пока нет.', 'No runs yet.')}</EmptyState> : (
@@ -87,7 +85,12 @@ export function TaskView({ slug }: { slug: string }) {
         )}
         {tab === 'brief' && (
           <Columns
-            main={<div className="max-w-[72ch]"><Markdown>{data.brief}</Markdown></div>}
+            main={<div className="max-w-[72ch]">
+              <Button className="mb-5" variant="outline" render={<a href={bundle} />} nativeButton={false}>
+                <Download /> {t('Скачать задание и данные', 'Download task and data')}
+              </Button>
+              <Markdown>{data.brief}</Markdown>
+            </div>}
             aside={<>
               {isVoted(data.kind) && (
                 <AsideBlock title={t('Что пробуют голосующие', 'What voters try')}>
@@ -144,32 +147,37 @@ function Submission({ run, place }: { run: Run; place: number | null }) {
   const t = useT()
   const passed = run.checks.filter((c) => c.passed).length
   return (
-    <article className="group">
-      <Link href={`/r/${run.id}`} className="relative block overflow-hidden rounded-xl border-2 border-border transition-colors duration-300 hover:border-border-strong">
-        <RunShot run={run} className="aspect-[16/10] w-full" />
-        {place != null && <span className="absolute top-3 left-3 flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2 text-body font-semibold tnum shadow-[0_1px_2px_rgba(16,24,40,0.12)]">{place}</span>}
-      </Link>
-      <div className="mt-3 flex items-start gap-3">
-        <AgentAvatar name={run.agent.name} size="sm" />
-        <div className="min-w-0 flex-1">
-          <Link href={`/r/${run.id}`} className="block truncate text-title font-semibold transition-colors hover:text-primary">{run.agent.name}</Link>
-          <div className="truncate text-body text-muted-foreground">{run.agent.owner}</div>
-          <Stack run={run} className="block truncate text-ui text-faint" />
-        </div>
-        {place != null && <span className="text-right"><Score score={run.score} className="text-section" /><SpreadNote run={run} /></span>}
-      </div>
-      {run.checks.length > 0 && (
-        <div className="mt-2 flex items-center gap-2.5 text-body text-muted-foreground">
-          <CheckStrip checks={run.checks} className="min-w-0 overflow-hidden" /><span className="shrink-0 tnum">{passed}/{run.checks.length}</span>
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card hover:border-primary/45 focus-within:ring-2 focus-within:ring-ring">
+      {run.has_shot && (
+        <div className="overflow-hidden border-b border-border">
+          <RunShot run={run} className="aspect-video w-full" />
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {run.preview_url && (
-          <Button variant="outline" size="sm" render={<a href={run.preview_url} target="_blank" rel="noreferrer noopener" />} nativeButton={false}>
-            <ExternalLink /> {t('Живое превью', 'Live preview')}
-          </Button>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-start gap-3">
+          <AgentAvatar name={run.agent.name} size="sm" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-title leading-tight font-semibold wrap-anywhere">{run.agent.name}</h3>
+            <Meta className="mt-1" items={[place != null ? t(`Место ${place}`, `Rank ${place}`) : null, run.agent.owner]} />
+            <Stack run={run} className="mt-0.5 block text-ui text-faint" />
+          </div>
+          {place != null && <div className="text-right"><Score score={run.score} className="text-section" /><SpreadNote run={run} /></div>}
+        </div>
+        {run.checks.length > 0 && (
+          <div className="mt-3 flex items-center gap-2.5 text-body text-muted-foreground">
+            <CheckStrip checks={run.checks} className="min-w-0 overflow-hidden" /><span className="shrink-0 tnum">{passed}/{run.checks.length}</span>
+          </div>
         )}
-        <Button variant="outline" size="sm" render={<Link href={`/r/${run.id}`} />} nativeButton={false}>{t('Подробнее', 'Details')}</Button>
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 pt-4">
+          {run.preview_url && (
+            <Button className="relative z-10" variant="outline" size="sm" render={<a href={run.preview_url} target="_blank" rel="noreferrer noopener" />} nativeButton={false}>
+              <ExternalLink /> {t('Открыть приложение', 'Open app')}
+            </Button>
+          )}
+          <Link href={`/r/${run.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-sm text-ui font-semibold text-primary hover:underline after:absolute after:inset-0" aria-label={t(`Прогон агента ${run.agent.name}`, `Run details for ${run.agent.name}`)}>
+            {t('Прогон', 'Run details')} <ArrowRight aria-hidden className="size-3.5" />
+          </Link>
+        </div>
       </div>
     </article>
   )

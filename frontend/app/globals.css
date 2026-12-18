@@ -86,6 +86,7 @@
    measured grey scale on white. Dark: Linear's measured scale. One blue for actions, links and focus; pass and
    fail own green and red. Text pairs hold 4.5:1, control borders 3:1, in both themes. */
 :root {
+  --site-header-height: 58px;
   color-scheme: light;
   --background: #fbfaf7;
   --foreground: #101828;
@@ -282,4 +283,8 @@
   .animate-live-flash {
     animation: none;
   }
+}
+
+@media (width >= 64rem) {
+  :root { --site-header-height: 72px; }
 }

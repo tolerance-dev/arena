@@ -34,9 +34,21 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
   const mine = usePoll<{ items: Run[] }>(hasAgents ? '/my/runs' : null, 10_000)
   const running = mine.data?.items.filter(isActive).length ?? 0
   useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        document.getElementById('site-menu-button')?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
 
   const nav = [
-    { label: t('Топ', 'Top'), href: '/', active: pathname === '/' || ['/t/', '/r/', '/agents'].some((x) => pathname.startsWith(x)) },
+    { label: t('Рейтинг', 'Ranking'), href: '/', active: pathname === '/' || pathname.startsWith('/agents') },
+    { label: t('Задания', 'Tasks'), href: '/#tasks', active: pathname.startsWith('/t/') || pathname.startsWith('/r/') },
     { label: t('Голосовать', 'Vote'), href: '/vote', active: pathname.startsWith('/vote') },
     { label: t('Как считаем', 'How we score'), href: '/how', active: pathname.startsWith('/how') },
     ...(hasAgents ? [{ label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running }] : []),
@@ -49,29 +61,30 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background">
-      <div className="mx-auto flex h-[58px] max-w-page items-center gap-6 px-4 md:h-[72px] md:gap-10">
+    <header className="sticky top-0 z-30 border-b border-border bg-background">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-10 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-ink-foreground">{t('К содержанию', 'Skip to content')}</a>
+      <div className="mx-auto flex h-[calc(var(--site-header-height)-1px)] max-w-page items-center gap-4 px-4 lg:gap-6 xl:gap-9">
         <Brand />
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav aria-label={t('Основное меню', 'Main navigation')} className="hidden items-center gap-4 lg:flex xl:gap-6">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined}
-              className={cn('text-title font-semibold transition-colors duration-150 hover:text-primary',
-                item.active ? 'text-foreground' : 'text-muted-foreground')}>
+              className={cn('rounded-full px-2.5 py-1.5 text-body font-semibold whitespace-nowrap transition-colors hover:bg-secondary hover:text-primary',
+                item.active ? 'bg-secondary text-foreground' : 'text-muted-foreground')}>
               {item.label}{!!item.running && <Running n={item.running} />}
             </Link>
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-          <LocaleSwitch className="max-md:hidden" />
+          <LocaleSwitch className="max-lg:hidden" />
           {admin && !pathname.startsWith('/my') && (
-            <Button className="max-sm:w-9 max-sm:px-0" aria-label={t('Загрузить агента', 'Upload agent')}
+            <Button className="max-xl:w-9 max-xl:px-0" aria-label={t('Загрузить агента', 'Upload agent')}
               render={<Link href="/my" />} nativeButton={false}>
-              <Plus /><span className="max-sm:hidden">{t('Загрузить агента', 'Upload agent')}</span>
+              <Plus /><span className="max-xl:hidden">{t('Загрузить агента', 'Upload agent')}</span>
             </Button>
           )}
           {loading ? <span className="block h-9 w-20" /> : me ? (
             <>
-              <span className="hidden max-w-[10rem] truncate text-body font-semibold sm:block">{me.user.handle}</span>
+              <span className="hidden max-w-32 truncate text-body font-semibold xl:block">{me.user.handle}</span>
               <Button variant="outline" size="icon" onClick={() => void signOut()} aria-label={t('Выйти', 'Sign out')} title={t('Выйти', 'Sign out')}>
                 <LogOut />
               </Button>
@@ -81,15 +94,16 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
               ? <Button onClick={() => signIn()}>{t('Войти', 'Sign in')}</Button>
               : <Button render={<Link href={loginHref(returnTo ?? pathname)} />} nativeButton={false}>{t('Войти', 'Sign in')}</Button>
           )}
-          <Button variant="outline" size="icon" className="md:hidden" aria-label={t('Меню', 'Menu')} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <Button id="site-menu-button" variant="outline" size="icon" className="lg:hidden" aria-controls="site-menu" aria-label={t('Меню', 'Menu')} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             {open ? <X /> : <Menu />}
           </Button>
         </div>
       </div>
       {open && (
-        <nav className="border-t border-border px-4 pt-2 pb-4 md:hidden">
+        <nav id="site-menu" aria-label={t('Основное меню', 'Main navigation')} className="border-t border-border px-4 pt-2 pb-4 lg:hidden">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined}
+              onClick={() => setOpen(false)}
               className={cn('flex h-11 items-center rounded-xl px-3 text-title font-semibold',
                 item.active ? 'bg-secondary text-foreground' : 'text-muted-foreground')}>
               {item.label}{!!item.running && <Running n={item.running} />}
