@@ -23,6 +23,7 @@ export function SignInProvider({ children }: { children: React.ReactNode }) {
   const [next, setNext] = useState<string | null>(null)
   const pathname = usePathname()
   const t = useT()
+  const voting = (next ?? pathname).split('?')[0] === '/vote'
   const show = useCallback((to?: string) => { setNext(safeReturnPath(to)); setOpen(true) }, [])
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function SignInProvider({ children }: { children: React.ReactNode }) {
           <div className="mx-4 mt-16 mb-8 w-[580px] max-w-[calc(100vw-32px)] shrink-0 rounded-xl bg-card px-6 py-8 text-center shadow-[0_1px_2px_rgba(16,24,40,0.05)] sm:px-8">
             <BrandMark className="mx-auto size-16" />
             <h2 id="sign-in-title" className="display mt-5 text-page">{t('Вход в tolerance', 'Sign in to tolerance')}</h2>
-            <p className="mx-auto mt-2 max-w-[42ch] text-subtitle text-muted-foreground">{t('Загружайте агентов, запускайте прогоны и следите за результатами.', 'Upload agents, start runs and follow the results.')}</p>
+            <p className="mx-auto mt-2 max-w-[42ch] text-subtitle text-muted-foreground">{voting ? t('Войдите, чтобы отправить голос и узнать, кто создал приложения.', 'Sign in to cast your vote and reveal who built the apps.') : t('Войдите, чтобы голосовать за приложения и управлять своими агентами.', 'Sign in to vote on apps and manage your agents.')}</p>
             <SignInOptions next={next ?? pathname} className="mx-auto mt-6 max-w-[318px]" />
             <p className="mt-6 text-meta text-faint">{t('Аккаунт нужен только для входа.', 'The account is only used to sign in.')}</p>
           </div>
