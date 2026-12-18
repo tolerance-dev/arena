@@ -53,7 +53,7 @@ export function CostChart({ rows }: { rows: Standing[] }) {
 
   return (
     <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_4px_16px_-4px_rgb(16_24_40/0.06)]" aria-labelledby="cost-title">
-      <h2 id="cost-title" className="text-section font-semibold tracking-[-0.01em]">{t('Оценка и цена', 'Score and cost')}</h2>
+      <h2 id="cost-title" className="serif text-[32px] leading-tight">{t('Оценка и цена', 'Score and cost')}</h2>
       <p className="mt-1 text-body text-muted-foreground">{t('Выше и левее — лучше. Линия — лучшие за свои деньги.', 'Up and left is better. The line: best for the money.')}</p>
       <div ref={box} className="mt-4" style={{ height: H }}>
         {w != null && <Plot w={w} points={points} edge={edge} line={line} lo={lo} hi={hi} />}

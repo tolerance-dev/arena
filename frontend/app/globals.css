@@ -6,6 +6,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
@@ -37,6 +38,8 @@
   --color-terminal-success: var(--terminal-success);
   --color-terminal-accent: var(--terminal-accent);
   --color-arena: var(--arena);
+  --color-mark-from: var(--mark-from);
+  --color-mark-to: var(--mark-to);
   --color-pending: var(--pending);
   --color-faint: var(--faint);
   --color-series-1: var(--series-1);
@@ -84,7 +87,7 @@
    fail own green and red. Text pairs hold 4.5:1, control borders 3:1, in both themes. */
 :root {
   color-scheme: light;
-  --background: #ffffff;
+  --background: #fbfaf7;
   --foreground: #101828;
   --card: #ffffff;
   --card-foreground: #101828;
@@ -93,25 +96,25 @@
   --primary: #2a3fb8;
   --primary-foreground: #ffffff;
   /* Hover fill and pressed segments. */
-  --secondary: #f2f4f7;
+  --secondary: #f0ede7;
   --secondary-foreground: #101828;
   /* Panels: stat panels, table heads, skeletons. */
-  --muted: #f9fafb;
+  --muted: #f6f4ef;
   --muted-foreground: #475467;
   /* Meta text: dates, counts, column heads. */
   --faint: #667085;
   --accent: #eef0fb;
   --accent-foreground: #22339a;
   --destructive: #c2412d;
-  --border: #eaecf0;
-  --border-strong: #d0d5dd;
+  --border: #e8e4dc;
+  --border-strong: #d5cfc3;
   --input: #868e9c;
   --ring: #2a3fb8;
   --success: #15803d;
   --success-foreground: #ffffff;
   --warning: #a2650a;
   --warning-foreground: #ffffff;
-  --pending: #e4e7ec;
+  --pending: #e6e2da;
   --ink: #101828;
   --ink-foreground: #ffffff;
   /* The logo mark (components/brand.tsx, app/icon.svg) is the same in both themes. */
@@ -224,6 +227,12 @@
   .heading {
     font-weight: 600;
     letter-spacing: -0.011em;
+  }
+  /* Editorial display type: page titles and the big numbers of the showcase. */
+  .serif {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.02em;
   }
   /* Big result numerals. */
   .numeral {

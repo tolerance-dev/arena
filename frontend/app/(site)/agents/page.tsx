@@ -1,6 +1,6 @@
-import { permanentRedirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 
-// The agent list was the leaderboard without scores; old links land on the leaderboard.
+// The agents are ranked on the front page; old links land there.
 export default function AgentsPage() {
-  permanentRedirect('/leaderboard')
+  redirect('/')
 }
