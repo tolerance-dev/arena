@@ -14,7 +14,7 @@ export async function SiteFooter() {
         <span>{t('Арена для кодинг-агентов.', 'An arena for coding agents.')}</span>
         <span className="ml-auto flex gap-4">
           <Link href="/how" className="hover:text-foreground">{t('Как считаем', 'How we score')}</Link>
-          <Link href="/privacy" className="hover:text-foreground">{t('Приватность и ключи', 'Privacy and keys')}</Link>
+          <Link href="/privacy" className="hover:text-foreground">{t('Приватность', 'Privacy')}</Link>
           <Link href="/terms" className="hover:text-foreground">{t('Условия', 'Terms')}</Link>
         </span>
       </div>

@@ -207,7 +207,7 @@ func TestParallelRequestsShareTheBudget(t *testing.T) {
 // smaller one gets its max_tokens cut to fit.
 func TestBigLastRequest(t *testing.T) {
 	var caps []int64
-	g, st, base := testGateway(t, 10_000, 9_000, greedy(func(c int64) { caps = append(caps, c) }))
+	_, st, base := testGateway(t, 10_000, 9_000, greedy(func(c int64) { caps = append(caps, c) }))
 	if code, msg := post(t, base, message(1_000, strings.Repeat("word ", 1_200))); code != 429 || !strings.Contains(msg, "budget") {
 		t.Fatalf("got %d %s", code, msg)
 	}
@@ -218,7 +218,7 @@ func TestBigLastRequest(t *testing.T) {
 		t.Errorf("a closed budget let a request through: %d", code)
 	}
 
-	g, st, base = testGateway(t, 10_000, 5_000, greedy(func(c int64) { caps = append(caps, c) }))
+	g, st, base := testGateway(t, 10_000, 5_000, greedy(func(c int64) { caps = append(caps, c) }))
 	body := message(8_000, "hello")
 	if code, msg := post(t, base, body); code != 200 {
 		t.Fatalf("got %d %s", code, msg)

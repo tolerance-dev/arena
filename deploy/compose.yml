@@ -2,8 +2,8 @@
 # .github/workflows/deploy.yml through deploy/server.sh — not used locally (that's ../docker-compose.yml).
 # Images come from GHCR at ${TAG}, a commit sha; server.sh writes TAG into /opt/tolerance/.env.
 #
-# Project name `tolerance` keeps the volumes and the tolerance_default network that mentor.nualimov.dev's
-# Caddy (mentor-web, /root/nualimov.dev) joins.
+# Project name `tolerance` keeps the volumes and the tolerance_default network that the other sites on this host
+# join: mentor.nualimov.dev's Caddy (mentor-web, /root/nualimov.dev) and craving.work (craving, ~deploy/craving).
 
 name: tolerance
 

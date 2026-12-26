@@ -65,7 +65,6 @@ type Live struct {
 	Series       []LivePoint `json:"series"`
 	PreviewReady int         `json:"preview_ready"`         // grows each time a newer app answers: reload the frame
 	PreviewURL   string      `json:"preview_url,omitempty"` // while the agent works and an app answers
-	UpdatedAt    *time.Time  `json:"updated_at"`
 }
 
 // LiveName is the container (and, with ':', the image tag) of the n-th app started from a run's workspace.
@@ -408,6 +407,7 @@ func liveKeep(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	keep := map[string]bool{}
 	for rows.Next() {
 		var id string
@@ -431,17 +431,17 @@ func (s *Service) Live(ctx context.Context, id string) (Live, error) {
 			return err
 		}
 		var files, series []byte
-		var updated time.Time
-		err := tx.QueryRow(ctx, `UPDATE run_live SET watched_at = CASE WHEN $2 THEN now() ELSE watched_at END WHERE run_id = $1
-			RETURNING files, series, preview_ready, updated_at`, id, status == "agent").Scan(&files, &series, &out.PreviewReady, &updated)
+		q := `SELECT files, series, preview_ready FROM run_live WHERE run_id = $1`
+		if status == "agent" {
+			q = `UPDATE run_live SET watched_at = now() WHERE run_id = $1 RETURNING files, series, preview_ready`
+		}
+		err := tx.QueryRow(ctx, q, id).Scan(&files, &series, &out.PreviewReady)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		updated = updated.UTC()
-		out.UpdatedAt = &updated
 		if err := json.Unmarshal(files, &out.Files); err != nil {
 			return err
 		}

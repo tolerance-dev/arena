@@ -61,7 +61,7 @@ func RegisterOwnerRoutes(mux *http.ServeMux, s *Service) {
 			httpx.WriteError(w, r, err)
 			return
 		}
-		a, err := s.Create(r.Context(), identity.MustFromContext(r.Context()).UserID, identity.OwnerScope(r.Context()) != "", CreateInput{
+		a, err := s.Create(r.Context(), identity.MustFromContext(r.Context()).UserID, CreateInput{
 			Name: r.FormValue("name"), Description: r.FormValue("description"), Provider: r.FormValue("provider"),
 			APIKey: r.FormValue("api_key"), Bundle: data, Model: model, Example: r.FormValue("example"),
 		})
@@ -100,7 +100,7 @@ func RegisterOwnerRoutes(mux *http.ServeMux, s *Service) {
 			}
 			ins[i] = CreateInput{Name: a.Name, Provider: a.Provider, APIKey: a.APIKey, Bundle: bundle, Model: model, Example: a.Example}
 		}
-		items, err := s.CreateMany(r.Context(), identity.MustFromContext(r.Context()).UserID, identity.OwnerScope(r.Context()) != "", ins)
+		items, err := s.CreateMany(r.Context(), identity.MustFromContext(r.Context()).UserID, ins)
 		if err != nil {
 			httpx.WriteError(w, r, err)
 			return

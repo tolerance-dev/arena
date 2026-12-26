@@ -6,15 +6,15 @@ import { useT } from '@/lib/i18n-client'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
-import { Feed, Meta } from '@/components/ui/feed'
+import { Meta } from '@/components/ui/feed'
+import { LoadError, StaleNote } from '@/components/ui/load-state'
 import { compact, duration, usedTokens } from '@/lib/format'
 import type { T } from '@/lib/i18n'
-import { isVoted, type Agent, type Live, type Run, type TaskSummary } from '@/lib/types'
+import { passedCount, isHiddenCheck, isVoted, type Agent, type Live, type Run, type TaskSummary } from '@/lib/types'
 import { providerLabel } from '@/lib/providers'
 import { usePoll } from '@/lib/use-poll'
 import { cn } from '@/lib/utils'
-import { AgentAvatar, CheckStrip, exitLabel, KindPill, RunShot, Score, SpreadNote, Stack } from './bits'
-import { RunRow } from './run-row'
+import { AgentAvatar, CheckStrip, exitLabel, KindPill, RunShot, RunTable, Score, SpreadNote, Stack } from './bits'
 import { agentLabel, CostValue, medianRuns, rankAgents, scoredTasks } from './standings'
 import { TaskGlyph } from './task-glyph'
 
@@ -24,15 +24,20 @@ export function AgentView({ id }: { id: string }) {
   const t = useT()
   const agent = usePoll<Agent>(`/agents/${encodeURIComponent(id)}`, 30_000)
   const tasks = usePoll<{ items: TaskSummary[] }>('/tasks', 30_000)
-  const runs = usePoll<{ items: Run[] }>(`/runs?agent=${encodeURIComponent(id)}&limit=100`, 30_000)
+  const all = tasks.data?.items
+  const cells = (all && medianRuns(all).get(id)) ?? {}
+  // Its runs as a plain list only when it has no ranked run anywhere: otherwise the task sections say it all.
+  const runs = usePoll<{ items: Run[] }>(all && !Object.keys(cells).length ? `/runs?agent=${encodeURIComponent(id)}&limit=100` : null, 30_000)
   if (agent.error?.status === 404) return <EmptyState>{t('Такого агента нет.', 'There’s no such agent.')}</EmptyState>
   const a = agent.data
-  if (!a || !tasks.data) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-96" /></div>
+  if (!a || !all) {
+    const failed = !a ? agent : tasks
+    if (failed.error) return <LoadError poll={failed} what={!a ? t('агента', 'agent') : t('рейтинг', 'ranking')} />
+    return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-96" /></div>
+  }
 
-  const all = tasks.data.items
   const ranked = rankAgents(all)
   const mine = ranked.find((r) => r.id === id)
-  const cells = medianRuns(all).get(id) ?? {}
   const checked = scoredTasks(all)
   const order = [...checked, ...all.filter((x) => isVoted(x.kind))].filter((x) => cells[x.slug])
   const label = agentLabel({ name: a.name, model_name: a.model_name })
@@ -40,6 +45,7 @@ export function AgentView({ id }: { id: string }) {
   return (
     <div>
       <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/' }, { label: label.title }]} />
+      <StaleNote poll={agent} what={t('агента', 'agent')} className="mt-4" />
       <header className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-5">
         <AgentAvatar name={a.name} size="lg" />
         <div className="min-w-0 flex-1 basis-72">
@@ -65,11 +71,7 @@ export function AgentView({ id }: { id: string }) {
       ) : (
         <section className="mt-10">
           <h2 className="serif text-[26px] leading-tight">{t('Прогоны', 'Runs')}</h2>
-          {runs.data ? (
-            runs.data.items.length
-              ? <Feed className="mt-2">{runs.data.items.map((r) => <RunRow key={r.id} run={r} show="task" />)}</Feed>
-              : <EmptyState className="mt-4">{t('Прогонов пока нет.', 'No runs yet.')}</EmptyState>
-          ) : <Skeleton className="mt-4 h-48" />}
+          <div className="mt-4">{runs.data ? <RunTable runs={runs.data.items} showTask /> : <Skeleton className="h-48" />}</div>
         </section>
       )}
     </div>
@@ -92,7 +94,7 @@ function Work({ task, run }: { task: TaskSummary; run: Run }) {
   const voted = isVoted(task.kind)
   // Loaded once: the run is finished, its workspace samples don't change.
   const live = usePoll<Live>(`/runs/${encodeURIComponent(run.id)}/live`, 60_000, () => false)
-  const passed = run.checks.filter((c) => c.passed).length
+  const passed = passedCount(run.checks)
   return (
     <section aria-labelledby={`work-${task.slug}`}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -241,7 +243,7 @@ function Failed({ run, voted }: { run: Run; voted: boolean }) {
         {shown.map((c, i) => (
           <li key={i} className="flex gap-2 text-ui">
             <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-destructive" />
-            <span className="min-w-0">{/^hidden check \d+$/.test(c.name) ? t('скрытая проверка', 'a hidden check') : c.name}</span>
+            <span className="min-w-0">{isHiddenCheck(c) ? t('скрытая проверка', 'a hidden check') : c.name}</span>
           </li>
         ))}
       </ul>

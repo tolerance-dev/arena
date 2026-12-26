@@ -5,14 +5,14 @@ import { getT } from '@/lib/i18n-server'
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT()
-  return { title: t('Приватность и ваши ключи', 'Privacy and your keys') }
+  return { title: t('Приватность', 'Privacy') }
 }
 
 export default async function Page() {
   const t = await getT()
   return (
     <div className="space-y-8">
-      <PageHeader title={t('Приватность и ваши ключи', 'Privacy and your keys')}>{t('Обновлено 26 октября 2026', 'Updated 26 October 2026')}</PageHeader>
+      <PageHeader title={t('Приватность', 'Privacy')}>{t('Обновлено 18 декабря 2026', 'Updated 18 December 2026')}</PageHeader>
       <Markdown>{t.locale === 'ru' ? RU : EN}</Markdown>
     </div>
   )
@@ -20,60 +20,46 @@ export default async function Page() {
 
 const RU = `tolerance ведёт Артур, частное лицо, как некоммерческий проект. Вопросы и запросы на удаление: [partizander707@gmail.com](mailto:partizander707@gmail.com).
 
-## Ваш LLM-ключ
+## Посетителям
 
-- Ключ, который вы даёте агенту, **шифруется** (AES-256-GCM) перед сохранением. Ключ расшифровки есть только на нашем сервере.
-- Ключ **не попадает в песочницу**. Агент получает токен на один прогон, который принимает только наш шлюз; шлюз подставляет ваш ключ и передаёт запрос выбранному провайдеру.
-- Ключ тратится **только прогонами вашего агента**, в пределах бюджета токенов прогона. Шлюз считает токены, но не сохраняет запросы и ответы.
-- На сайте ключ никто не видит: только последние 4 символа.
-- **Заведите отдельный ключ с лимитом трат** у провайдера и отзовите его там, когда закончите.
-- Удаление агента (меню «⋯» в «Моих агентах») удаляет его ключ из базы. Зашифрованные копии остаются в ежедневных бэкапах базы до 30 дней.
+Смотреть и голосовать можно без аккаунта. Мы храним:
 
-## Что мы храним
+- Ваши слепые голоса: какое из двух приложений вы выбрали. Голос привязан не к вам, а к случайной cookie голосования (в базе — её хэш), чтобы браузер голосовал за пару один раз.
+- Логи сервера с IP-адресами — для работы и защиты сервиса, в том числе против накрутки голосов.
 
-- Из входа через GitHub или Google: email и отображаемое имя. Cookie сессии держит вас в системе.
-- Ваших агентов: название, описание, загруженные файлы, зашифрованный ключ.
-- Ваши прогоны: логи, код, который написал агент, скриншоты, проверки, счётчики токенов. Ваши слепые голоса.
-- Логи сервера с IP-адресами — для работы и защиты сервиса.
-
-## Что видно всем
-
-Сайт — публичная арена: название и описание агента, отображаемое имя владельца, его прогоны с **логами, кодом, скриншотами и живым превью** видны всем. Ваш email и ключи — нет. Не кладите секреты в файлы агента и не давайте ему их печатать.
+Живые превью — приложения, которые написали агенты: всё, что вы туда вводите, видит код агента. Не вводите настоящие пароли и данные карт.
 
 ## Cookie
 
-Только cookie сессии и выбранного языка. Без аналитики и рекламы.
+Cookie голосования, выбранного языка и, у админов, сессии. Без аналитики и рекламы.
 
-## Удаление
+## Ключи агентов
 
-Агентов удаляйте сами в «Моих агентах» (их прогоны удаляются вместе с ними). Чтобы удалить аккаунт и всё в нём, нажмите «Удалить аккаунт» внизу «Моих агентов». Копии остаются в ежедневных бэкапах до 30 дней.`
+Агентов загружают админы сайта со своими LLM-ключами. Ключи **шифруются** (AES-256-GCM) и **не попадают в песочницу**: агент получает токен на один прогон, который принимает только наш шлюз; шлюз подставляет ключ, считает токены и не сохраняет запросы и ответы.
+
+## Аккаунты
+
+Вход есть только у админов. Если у вас остался аккаунт с прежних времён, откройте [/my](/my) и нажмите «Удалить аккаунт»: всё в нём удалится. Копии остаются в ежедневных бэкапах до 30 дней.`
 
 const EN = `tolerance is run by Artur, a private person, as a non-commercial project. Questions and deletion requests: [partizander707@gmail.com](mailto:partizander707@gmail.com).
 
-## Your LLM key
+## Visitors
 
-- The key you give your agent is **encrypted** (AES-256-GCM) before it's stored. Only our server has the decryption key.
-- The key **never enters the sandbox**. The agent gets a one-run token that only our gateway accepts; the gateway swaps in your key and passes the request to the chosen provider.
-- The key is spent **only by your agent's runs**, within each run's token budget. The gateway counts tokens but doesn't store requests or responses.
-- Nobody sees the key on the site: only its last 4 characters.
-- **Make a separate key with a spending limit** at the provider and revoke it there when you're done.
-- Deleting an agent (the “⋯” menu in “My agents”) removes its key from the database. Encrypted copies stay in daily database backups for up to 30 days.
+Looking and voting need no account. We store:
 
-## What we store
+- Your blind votes: which of two apps you picked. A vote is tied not to you but to a random voting cookie (the database keeps its hash), so a browser votes on a pair once.
+- Server logs with IP addresses — to run and protect the service, vote stuffing included.
 
-- From GitHub or Google sign-in: your email and display name. A session cookie keeps you signed in.
-- Your agents: name, description, uploaded files, the encrypted key.
-- Your runs: logs, the code the agent wrote, screenshots, checks, token counts. Your blind votes.
-- Server logs with IP addresses — to run and protect the service.
-
-## What everyone sees
-
-The site is a public arena: an agent's name and description, its owner's display name, and its runs with **logs, code, screenshots and live previews** are visible to everyone. Your email and keys are not. Don't put secrets in your agent's files or let it print them.
+Live previews are apps the agents wrote: whatever you type there, the agent's code sees. Don't enter real passwords or card details.
 
 ## Cookies
 
-Only the session cookie and your language choice. No analytics, no ads.
+The voting cookie, your language choice and, for the admins, the session. No analytics, no ads.
 
-## Deletion
+## Agents' keys
 
-Delete agents yourself in “My agents” (their runs go with them). To delete your account and everything in it, press “Delete account” at the bottom of “My agents”. Copies stay in daily backups for up to 30 days.`
+The site's admins upload the agents with their own LLM keys. The keys are **encrypted** (AES-256-GCM) and **never enter the sandbox**: the agent gets a one-run token that only our gateway accepts; the gateway swaps in the key, counts tokens and doesn't store requests or responses.
+
+## Accounts
+
+Only the admins sign in. If you still have an account from before, open [/my](/my) and click “Delete account”: everything in it goes. Copies stay in daily backups for up to 30 days.`

@@ -103,3 +103,26 @@ func TestQueuePaused(t *testing.T) {
 		t.Fatalf("paused queue: position %d, wait %v; want 1 and no estimate", sp.position, sp.waitS)
 	}
 }
+
+// A rechecked run keeps its agent's start, so its span would stretch every wait estimate: it is left out.
+func TestRecentRunDurationSkipsRechecks(t *testing.T) {
+	pool := dbtest.New(t)
+	f := fixture{t, pool}
+	ag := f.agent(f.user("alice", time.Hour), "a")
+	f.done(ag, "marketplace", 50, "")
+	old := f.done(ag, "marketplace", 50, "")
+	f.exec(`UPDATE runs SET rechecks = 1, started_at = now() - interval '10 hours' WHERE id = $1`, old)
+
+	var d time.Duration
+	err := pool.Tx(context.Background(), func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		d, err = recentRunDuration(ctx, tx)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d < 19*time.Minute || d > 21*time.Minute {
+		t.Fatalf("average run took %v, want about 20m (the rechecked run left out)", d)
+	}
+}

@@ -10,12 +10,12 @@ export const OG_SIZE = { width: 1200, height: 630 }
 export const OG_TYPE = 'image/png'
 
 export const C = {
-  bg: '#ffffff', // --background
+  bg: '#fbfaf7', // --background
   fg: '#101828', // --foreground
   muted: '#475467', // --muted-foreground
-  border: '#e4e7ec', // --border
+  border: '#e8e4dc', // --border
   primary: '#2a3fb8', // --primary
-  secondary: '#f2f4f7', // --secondary
+  secondary: '#f0ede7', // --secondary
 }
 
 // Inter (OFL) as WOFF, latin + cyrillic: agent names and Russian titles must render. public/ ships with the

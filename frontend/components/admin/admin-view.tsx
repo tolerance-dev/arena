@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Play, RotateCcw, Square } from 'lucide-react'
 import Link from 'next/link'
-import { useSignIn } from '@/components/auth/sign-in-dialog'
 import { PageHeader, SectionTitle } from '@/components/page-header'
 import { AgentAvatar, Ago } from '@/components/runs/bits'
 import { providerLabel } from '@/lib/providers'
@@ -11,7 +10,6 @@ import { usePoll } from '@/lib/use-poll'
 import { LiveRuns } from '@/components/runs/live-runs'
 import { AsideBlock, Columns } from '@/components/ui/columns'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/empty-state'
 import { api, del, post, put } from '@/lib/api'
 import { compact, usd } from '@/lib/format'
@@ -38,7 +36,6 @@ function periodLabel(p: string, t: T) {
 export function AdminView() {
   const t = useT()
   const { me, loading } = useMe()
-  const signIn = useSignIn()
   const admin = !!me?.can_admin
   const overview = usePoll<AdminOverview>(admin ? '/admin/overview' : null, 10_000)
   const live = usePoll<{ items: Run[] }>(admin ? '/runs?active=1' : null, 3_000)
@@ -50,9 +47,9 @@ export function AdminView() {
   if (!me || !admin) {
     return (
       <div className="max-w-md space-y-4">
-        <h1 className="display text-page">{t('Админка', 'Admin')}</h1>
+        <h1 className="serif text-[32px] leading-tight sm:text-[40px]">{t('Админка', 'Admin')}</h1>
         <p className="text-muted-foreground">{me ? t('Эта страница только для админов.', 'This page is for admins only.') : t('Войдите как админ, чтобы открыть эту страницу.', 'Sign in as an admin to open this page.')}</p>
-        {!me && signIn && <Button onClick={() => signIn()}>{t('Войти', 'Sign in')}</Button>}
+        {!me && <Button render={<Link href="/login?next=/admin" />} nativeButton={false}>{t('Войти', 'Sign in')}</Button>}
       </div>
     )
   }
@@ -109,9 +106,8 @@ function Switches({ settings, open, act }: { settings: AdminSettings; open: numb
   const [confirm, setConfirm] = useState(false)
   const [stopped, setStopped] = useState<number | null>(null)
   const set = (patch: Partial<AdminSettings>) => act(() => api('/admin/settings', { method: 'PATCH', body: JSON.stringify(patch) }))
-  const rows: { key: 'runs_paused' | 'user_runs'; label: string; on: boolean; hint: string }[] = [
+  const rows: { key: 'runs_paused'; label: string; on: boolean; hint: string }[] = [
     { key: 'runs_paused', label: t('Очередь', 'Queue'), on: !settings.runs_paused, hint: settings.runs_paused ? t('Пауза: очередь ждёт, идущие запуски доработают.', 'Paused: the queue waits, runs in progress finish.') : t('Воркер берёт запуски из очереди.', 'The worker takes runs from the queue.') },
-    { key: 'user_runs', label: t('Запуски для пользователей', 'User runs'), on: settings.user_runs, hint: settings.user_runs ? t('Любой вошедший может загружать агентов и запускать их.', 'Anyone signed in may upload agents and run them.') : t('Закрыто: загружают и запускают только админы.', 'Closed: only admins upload and run.') },
   ]
   async function stopAll() {
     if (!confirm) { setConfirm(true); return }
@@ -129,13 +125,9 @@ function Switches({ settings, open, act }: { settings: AdminSettings; open: numb
               <span className={cn('block text-ui', r.on ? 'text-muted-foreground' : 'text-destructive')}>{r.hint}</span>
             </span>
             {/* runs_paused is stored inverted: the switch shows "the queue works". */}
-            <Toggle on={r.on} label={r.label} onChange={(on) => void set({ [r.key]: r.key === 'runs_paused' ? !on : on })} />
+            <Toggle on={r.on} label={r.label} onChange={(on) => void set({ runs_paused: !on })} />
           </li>
         ))}
-        <Limit label={t('Запусков в сутки на пользователя', 'Runs a day per user')} hint={t('Админы без лимита.', 'Admins have no limit.')}
-          value={settings.daily_runs_per_user} onSave={(n) => set({ daily_runs_per_user: n })} />
-        <Limit label={t('Потолок очереди', 'Queue cap')} hint={t('Запусков пользователей в очереди, дальше «очередь полна». 0 — без потолка.', 'User runs waiting in the queue before “queue full”. 0 = no cap.')}
-          value={settings.user_queue_cap} onSave={(n) => set({ user_queue_cap: n })} />
         <li className="flex items-center gap-4 px-4 py-3">
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{t('Остановить все запуски', 'Stop all runs')}</span>
@@ -147,26 +139,6 @@ function Switches({ settings, open, act }: { settings: AdminSettings; open: numb
         </li>
       </ul>
     </section>
-  )
-}
-
-// A number setting, saved on blur or Enter when it changed.
-function Limit({ label, hint, value, onSave }: { label: string; hint: string; value: number; onSave: (n: number) => void }) {
-  const [draft, setDraft] = useState(String(value))
-  const save = () => {
-    const n = Number(draft)
-    if (Number.isInteger(n) && n >= 0 && n !== value) onSave(n)
-    else setDraft(String(value))
-  }
-  return (
-    <li className="flex items-center gap-4 px-4 py-3">
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{label}</span>
-        <span className="block text-ui text-muted-foreground">{hint}</span>
-      </span>
-      <Input type="number" min={0} inputMode="numeric" aria-label={label} className="w-20 text-right tnum" value={draft}
-        onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-    </li>
   )
 }
 

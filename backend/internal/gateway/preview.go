@@ -194,7 +194,7 @@ func (p *Previews) runOf(ctx context.Context, label string) (hex string, blind b
 	if err != nil {
 		return label, false
 	}
-	hex = strings.TrimPrefix(run, "run_")
+	hex = runs.PreviewHost(run)
 	p.mu.Lock()
 	if len(p.aliases) > 10000 {
 		clear(p.aliases)

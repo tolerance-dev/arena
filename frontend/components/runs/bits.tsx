@@ -6,7 +6,7 @@ import { compact, duration, usd, usedTokens } from '@/lib/format'
 import type { T } from '@/lib/i18n'
 import { useT } from '@/lib/i18n-client'
 import { PROVIDERS, SUBSCRIPTIONS } from '@/lib/providers'
-import type { Check, Rating, Run, RunStatus } from '@/lib/types'
+import { passedCount, isActive, type Check, type Rating, type Run, type RunStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { stackOf, VENDOR_CLASS, VENDOR_LABEL, vendorOf } from '@/lib/vendor'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -20,7 +20,6 @@ export function ProviderOptions({ subscriptions, only }: { subscriptions?: boole
     .map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</>
 }
 
-export const ACTIVE: RunStatus[] = ['queued', 'agent', 'checking']
 
 function statusLabel(s: RunStatus, t: T) {
   switch (s) {
@@ -41,7 +40,6 @@ export function phase(s: RunStatus, t: T) {
     default: return ''
   }
 }
-export const isActive = (r: Pick<Run, 'status'>) => ACTIVE.includes(r.status)
 
 // A queued run's place and wait: "Place in the queue: 3 · starts in about 40 min". null when it isn't queued.
 export function queueLine(run: Run, t: T): string | null {
@@ -95,7 +93,7 @@ export function SpreadNote({ run, className }: { run: Run; className?: string })
 export function CheckStrip({ checks, size = 'sm', className }: { checks: Check[]; size?: 'xs' | 'sm' | 'lg'; className?: string }) {
   const t = useT()
   if (checks.length === 0) return null
-  const ok = checks.filter((c) => c.passed).length
+  const ok = passedCount(checks)
   return (
     <span role="img" aria-label={t.plural(checks.length, [`Пройдено ${ok} из {n} проверки`, `Пройдено ${ok} из {n} проверок`, `Пройдено ${ok} из {n} проверок`], [`${ok} of {n} check passed`, `${ok} of {n} checks passed`])}
       className={cn('flex', size === 'xs' ? 'gap-px' : size === 'sm' ? 'gap-[2px]' : 'flex-wrap gap-[3px]', className)}>
@@ -127,7 +125,7 @@ export function taskTitle(run: Pick<Run, 'task' | 'task_title'>, t: T) {
 }
 
 function passed(r: Run) {
-  return { ok: r.checks.filter((c) => c.passed).length, all: r.checks.length }
+  return { ok: passedCount(r.checks), all: r.checks.length }
 }
 
 const th = 'h-9 px-3 font-medium'

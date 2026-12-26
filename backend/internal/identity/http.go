@@ -175,7 +175,7 @@ func oauthCallback(s *Service, limiter *ratelimit.Limiter, cfg AuthConfig) http.
 
 // RegisterMeRoute mounts GET /me. extras adds sibling keys to the response (e.g. can_admin) from
 // packages identity does not import.
-func RegisterMeRoute(mux *http.ServeMux, s *Service, extras func(ctx context.Context, userID string) (map[string]any, error)) {
+func RegisterMeRoute(mux *http.ServeMux, s *Service, extras func(ctx context.Context, u User) (map[string]any, error)) {
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, r *http.Request) {
 		actor := MustFromContext(r.Context())
 		u, err := s.Get(r.Context(), actor.UserID)
@@ -185,7 +185,7 @@ func RegisterMeRoute(mux *http.ServeMux, s *Service, extras func(ctx context.Con
 		}
 		out := map[string]any{"user": u}
 		if extras != nil {
-			more, err := extras(r.Context(), actor.UserID)
+			more, err := extras(r.Context(), u)
 			if err != nil {
 				httpx.WriteError(w, r, err)
 				return

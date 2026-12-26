@@ -1,7 +1,7 @@
 import { getT } from '@/lib/i18n-server'
 import { apiImage, C, card, OG_SIZE, OG_TYPE } from '@/lib/og'
 import { serverApi } from '@/lib/server-api'
-import type { Run } from '@/lib/types'
+import { isActive, isVoted, type Run } from '@/lib/types'
 
 // A run's card: the agent, the task, the score and a screenshot of what it built.
 export const size = OG_SIZE
@@ -14,8 +14,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const run = await serverApi<Run>(`/runs/${encodeURIComponent(id)}`)
   if (!run) return card(<div style={{ display: 'flex' }} />)
   const shot = run.has_shot ? await apiImage(`/runs/${encodeURIComponent(run.id)}/shot.jpg`) : null
-  const open = ['queued', 'agent', 'checking'].includes(run.status)
-  const verdict = run.score != null ? String(run.score) : open ? t('идёт', 'running') : run.status === 'infra_error' ? t('ошибка платформы', 'platform error') : t('без балла', 'no score')
+  const open = isActive(run)
+  // A voted task's runs all score 100 once they pass: the card says the votes rank it instead of a score.
+  const scored = run.score != null && !isVoted(run.task_kind)
+  const verdict = scored ? String(run.score) : run.score != null ? t('места решают голоса', 'ranked by votes') : open ? t('идёт', 'running') : run.status === 'infra_error' ? t('ошибка платформы', 'platform error') : t('без балла', 'no score')
   const facts = [
     run.stats?.loc ? t(`строк кода: ${t.num(run.stats.loc)}`, `${t.num(run.stats.loc)} lines of code`) : null,
     run.agent_seconds ? t(`${Math.max(1, Math.round(run.agent_seconds / 60))} мин`, `${Math.max(1, Math.round(run.agent_seconds / 60))} min`) : null,
@@ -26,8 +28,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ fontSize: 28, color: C.muted }}>{t.text(run.task_title)}</div>
         <div style={{ fontSize: 60, fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.03em' }}>{run.agent.name}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, marginTop: 12 }}>
-          <span style={{ fontSize: run.score != null ? 112 : 56, fontWeight: 700, lineHeight: 1, color: C.primary, letterSpacing: '-0.04em' }}>{verdict}</span>
-          {run.score != null && <span style={{ fontSize: 30, color: C.muted }}>{t('/ 100 балл', '/ 100 points')}</span>}
+          <span style={{ fontSize: scored ? 112 : 56, fontWeight: 700, lineHeight: 1, color: C.primary, letterSpacing: '-0.04em' }}>{verdict}</span>
+          {scored && <span style={{ fontSize: 30, color: C.muted }}>/ 100</span>}
         </div>
         {facts.length > 0 && <div style={{ display: 'flex', fontSize: 26, color: C.muted, marginTop: 'auto', marginBottom: 24 }}>{facts.join(' · ')}</div>}
       </div>

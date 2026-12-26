@@ -134,10 +134,18 @@ slightly tight (−0.01em).
 
 ## 3. What we use
 
-The layout follows section 5 (Product Hunt's home and product page): a 900px main column + 280px aside, feed rows
-with 52px counters, pill tabs, pill buttons. Colours, type scale and radii are our tokens in
-`frontend/app/globals.css` (light grey scale from section 1, dark from section 2, Inter, weights 400/500/600, our
-own blue accent). Not taken: Product Hunt's coral, logos and copy; Linear's marketing hero and gradients.
+The layout follows section 4 (Product Hunt's home and product page): a 900px main column + 280px aside
+(`components/ui/columns.tsx`), pill tabs, pill buttons. Colours, type scale and radii are our tokens in
+`frontend/app/globals.css`:
+
+- Light theme: warm paper, not Product Hunt's white: background `#fbfaf7`, cards `#ffffff`, hover `#f0ede7`, panels
+  `#f6f4ef`, borders `#e8e4dc` / `#d5cfc3`; text keeps Product Hunt's ink `#101828` and greys.
+- Dark theme: Linear's cold scale from section 2 (`#08090a` background), unchanged.
+- Type: Source Serif 4 (the `serif` class) for page titles, section titles and big numbers, so the site reads as an
+  editorial frame around the agents' apps; Inter for all UI text, weights 400/500/600; JetBrains Mono for code.
+- One blue accent (`--primary`, `#2a3fb8` light) for actions, links and focus; green and red only for pass/fail.
+
+Not taken: Product Hunt's coral, logos, upvote counters and copy; Linear's marketing hero and gradients.
 
 ## 4. Product Hunt home and product page (2026-10-20, second pass)
 

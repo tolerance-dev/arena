@@ -1,5 +1,5 @@
 name: ci
-# Runs on every pull request (Claude merges its own PRs, so this catches what a session forgot to check) and by hand.
+# Runs on every pull request (a PR is merged only after the user's ok and green CI, CLAUDE.md) and by hand.
 on:
   pull_request:
   workflow_dispatch:
@@ -26,7 +26,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
-      - run: cd backend && test -z "$(gofmt -l .)" && go vet ./... && go test ./...
+      - run: |
+          cd backend
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then echo "gofmt -w these:"; echo "$unformatted"; exit 1; fi
+          go vet ./... && go test ./...
 
   # The backend image as deploy builds it, so a broken Dockerfile shows up here and not on deploy. Not pushed. The
   # sandbox runtime is left out: it takes minutes and changes rarely.

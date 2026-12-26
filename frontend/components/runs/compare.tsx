@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { compact, duration, usd, usedTokens } from '@/lib/format'
 import { useT } from '@/lib/i18n-client'
-import type { Rating, Run } from '@/lib/types'
+import { passedCount, type Rating, type Run } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { AgentAvatar, CheckStrip, exitLabel, RatingValue, RunShot, Score, Stack } from './bits'
 
@@ -27,9 +27,8 @@ function checkNames(runs: Run[]): string[] {
   return runs.map((r) => r.checks.map((c) => c.name)).reduce((a, b) => (b.length > a.length ? b : a), [] as string[])
 }
 
-// Each agent's best run at the task side by side: what it looks like, which checks it passed, what people think of
-// it, and what it cost to build. The point of the arena is the difference between agents, so this is the task's
-// first tab.
+// Each agent's median run at the task side by side (the run the ranking counts): what it looks like, which checks it
+// passed, what people think of it, and what it cost to build. The task page's second tab, after the apps.
 export function Compare({ runs, ratings = {} }: { runs: Run[]; ratings?: Record<string, Rating> }) {
   const t = useT()
   if (runs.length === 0) return <EmptyState>{t('Прогонов пока нет.', 'No runs yet.')}</EmptyState>
@@ -51,9 +50,9 @@ export function Compare({ runs, ratings = {} }: { runs: Run[]; ratings?: Record<
         {
           label: t('Проверки', 'Checks'),
           cell: (r) => r.checks.length ? (
-            <span className="flex items-center gap-2.5"><CheckStrip checks={r.checks} /><span className="text-body text-faint tnum">{r.checks.filter((c) => c.passed).length}/{r.checks.length}</span></span>
+            <span className="flex items-center gap-2.5"><CheckStrip checks={r.checks} /><span className="text-body text-faint tnum">{passedCount(r.checks)}/{r.checks.length}</span></span>
           ) : <span className="text-faint">—</span>,
-          value: (r) => r.checks.length ? r.checks.filter((c) => c.passed).length : null, better: 'high',
+          value: (r) => r.checks.length ? passedCount(r.checks) : null, better: 'high',
         },
       ],
     },
@@ -182,7 +181,7 @@ function ScrollSync({ cols, runs, head, children }: { cols: CSSProperties; runs:
           <div className="grid [--lbl:5.25rem] sm:[--lbl:11rem]" style={cols}>{head}</div>
         </div>
         {stuck && (
-          <div ref={strip} className="absolute inset-x-0 top-full overflow-hidden border-b border-border bg-card shadow-[0_6px_12px_-8px_rgba(16,24,40,0.25)]">
+          <div ref={strip} className="absolute inset-x-0 top-full overflow-hidden border-b border-border bg-card shadow-card">
             <div className="grid [--lbl:5.25rem] sm:[--lbl:11rem]" style={cols}>
               <div className="sticky left-0 z-10 bg-card" />
               {runs.map((r) => (

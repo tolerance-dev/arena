@@ -9,6 +9,12 @@ titles), picked at random. This repo is public, so the secret is which records: 
 """
 import argparse, json, random, os, datetime
 
+# Parsed before anything is written, so --help or a bad flag leaves the catalog alone.
+ap = argparse.ArgumentParser()
+ap.add_argument("--hidden", metavar="DIR", help="also write DIR/<slug>/checks.json, the hidden checks (keep DIR out of git)")
+ap.add_argument("--seed", type=int, help="the hidden checks' seed (default: a fresh one)")
+args = ap.parse_args()
+
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog")
 R = random.Random(20261019)
 # A whole product (backend + frontend) in one go.
@@ -879,10 +885,6 @@ def hidden_cinema(HR):
     return hc
 
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--hidden", metavar="DIR", help="also write DIR/<slug>/checks.json, the hidden checks (keep DIR out of git)")
-ap.add_argument("--seed", type=int, help="the hidden checks' seed (default: a fresh one)")
-args = ap.parse_args()
 if args.hidden:
     HR = random.Random(args.seed if args.seed is not None else random.SystemRandom().getrandbits(64))
     for slug, gen in (("marketplace", hidden_market), ("hotels", hidden_hotels), ("cinema", hidden_cinema)):

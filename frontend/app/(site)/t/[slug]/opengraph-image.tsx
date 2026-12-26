@@ -1,9 +1,10 @@
 import { getT } from '@/lib/i18n-server'
 import { C, card, OG_SIZE, OG_TYPE } from '@/lib/og'
 import { serverApi } from '@/lib/server-api'
-import type { TaskSummary } from '@/lib/types'
+import { isVoted, type TaskSummary } from '@/lib/types'
 
-// A task's card: its title and tagline, and the top three agents with their scores.
+// A task's card: its title and tagline, and the top three agents with their scores. A voted task has no places (every
+// app that passes scores 100), so it names three of its agents instead.
 export const size = OG_SIZE
 export const contentType = OG_TYPE
 export const alt = 'Task'
@@ -14,6 +15,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const task = await serverApi<TaskSummary>(`/tasks/${encodeURIComponent(slug)}`)
   if (!task) return card(<div style={{ display: 'flex', fontSize: 64, fontWeight: 700 }}>{slug}</div>)
   const top = task.leaderboard.slice(0, 3)
+  const voted = isVoted(task.kind)
   return card(
     <div style={{ display: 'flex', flex: 1, gap: 56 }}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 20 }}>
@@ -28,10 +30,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         {top.length === 0 ? (
           <div style={{ display: 'flex', fontSize: 30, color: C.muted }}>{t('Запусков пока нет', 'No runs yet')}</div>
         ) : top.map((r, i) => (
-          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '16px 22px', borderRadius: 16, border: `2px solid ${C.border}`, background: i === 0 ? C.secondary : C.bg }}>
-            <span style={{ fontSize: 28, fontWeight: 700, color: C.muted, width: 28 }}>{i + 1}</span>
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '16px 22px', borderRadius: 16, border: `2px solid ${C.border}`, background: i === 0 && !voted ? C.secondary : C.bg }}>
+            {!voted && <span style={{ fontSize: 28, fontWeight: 700, color: C.muted, width: 28 }}>{i + 1}</span>}
             <span style={{ flex: 1, fontSize: 30, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{r.agent.name}</span>
-            <span style={{ fontSize: 34, fontWeight: 700, color: C.primary }}>{r.score ?? '—'}</span>
+            {!voted && <span style={{ fontSize: 34, fontWeight: 700, color: C.primary }}>{r.score ?? '—'}</span>}
           </div>
         ))}
       </div>

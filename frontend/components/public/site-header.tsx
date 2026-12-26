@@ -4,34 +4,27 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LogOut, Menu, Plus, X } from 'lucide-react'
-import { useSignIn } from '@/components/auth/sign-in-dialog'
 import { Brand } from '@/components/brand'
 import { LocaleSwitch } from '@/components/public/locale-switch'
-import { loginHref } from '@/components/public/return-path'
 import { Button } from '@/components/ui/button'
 import { post } from '@/lib/api'
 import { useT } from '@/lib/i18n-client'
 import { useMe } from '@/lib/use-me'
-import { isActive } from '@/components/runs/bits'
 import { usePoll } from '@/lib/use-poll'
-import type { Agent, Run } from '@/lib/types'
+import { isActive, type Run } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 // Product Hunt's header: logo, 16px semibold nav that takes the accent colour on hover, pill buttons on the right.
-// Phones get a menu button instead of the nav. returnTo overrides the post-sign-in destination (404).
-// The site is a showcase: uploading and running agents is the admins' ("Upload agent" is theirs only). "My agents"
-// stays for anyone who already has agents, so they can still manage and delete them and their keys.
-export function SiteHeader({ returnTo }: { returnTo?: string }) {
+// Phones get a menu button instead of the nav. The site is a showcase: visitors look and vote without signing in, so
+// there is no "Sign in" button; the admins, who upload and run the agents, sign in at /login.
+export function SiteHeader() {
   const { me, loading } = useMe()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  const signIn = useSignIn()
   const t = useT()
-  // How many of the user's runs are going right now: a live dot on "My agents".
   const admin = !!me?.can_admin
-  const owned = usePoll<{ items: Agent[] }>(me && !admin ? '/my/agents' : null, 60_000)
-  const hasAgents = admin || !!owned.data?.items.length
-  const mine = usePoll<{ items: Run[] }>(hasAgents ? '/my/runs' : null, 10_000)
+  // How many of the admin's runs are going right now: a live dot on "My agents".
+  const mine = usePoll<{ items: Run[] }>(admin ? '/my/runs' : null, 10_000)
   const running = mine.data?.items.filter(isActive).length ?? 0
   useEffect(() => setOpen(false), [pathname])
   useEffect(() => {
@@ -51,8 +44,7 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
     { label: t('Задания', 'Tasks'), href: '/#tasks', active: pathname.startsWith('/t/') || pathname.startsWith('/r/') },
     { label: t('Голосовать', 'Vote'), href: '/vote', active: pathname.startsWith('/vote') },
     { label: t('Как считаем', 'How we score'), href: '/how', active: pathname.startsWith('/how') },
-    ...(hasAgents ? [{ label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running }] : []),
-    ...(admin ? [{ label: t('Админка', 'Admin'), href: '/admin', active: pathname.startsWith('/admin') }] : []),
+    ...(admin ? [{ label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running }, { label: t('Админка', 'Admin'), href: '/admin', active: pathname.startsWith('/admin') }] : []),
   ]
 
   async function signOut() {
@@ -82,17 +74,14 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
               <Plus /><span className="max-xl:hidden">{t('Загрузить агента', 'Upload agent')}</span>
             </Button>
           )}
-          {loading ? <span className="block h-9 w-20" /> : me ? (
+          {!loading && me && (
             <>
-              <span className="hidden max-w-32 truncate text-body font-semibold xl:block">{me.user.handle}</span>
+              {/* The account: an admin's agents, or another account's deletion, live on /my. */}
+              <Link href="/my" className="hidden max-w-32 truncate text-body font-semibold transition-colors hover:text-primary xl:block" title={t('Аккаунт', 'Account')}>{me.user.handle}</Link>
               <Button variant="outline" size="icon" onClick={() => void signOut()} aria-label={t('Выйти', 'Sign out')} title={t('Выйти', 'Sign out')}>
                 <LogOut />
               </Button>
             </>
-          ) : (
-            signIn
-              ? <Button onClick={() => signIn()}>{t('Войти', 'Sign in')}</Button>
-              : <Button render={<Link href={loginHref(returnTo ?? pathname)} />} nativeButton={false}>{t('Войти', 'Sign in')}</Button>
           )}
           <Button id="site-menu-button" variant="outline" size="icon" className="lg:hidden" aria-controls="site-menu" aria-label={t('Меню', 'Menu')} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             {open ? <X /> : <Menu />}
@@ -109,6 +98,12 @@ export function SiteHeader({ returnTo }: { returnTo?: string }) {
               {item.label}{!!item.running && <Running n={item.running} />}
             </Link>
           ))}
+          {me && !admin && (
+            <Link href="/my" aria-current={pathname.startsWith('/my') ? 'page' : undefined}
+              className={cn('flex h-11 items-center rounded-xl px-3 text-title font-semibold', pathname.startsWith('/my') ? 'bg-secondary text-foreground' : 'text-muted-foreground')}>
+              {t('Аккаунт', 'Account')}
+            </Link>
+          )}
           <LocaleSwitch className="mt-3 ml-3" />
         </nav>
       )}

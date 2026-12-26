@@ -1,17 +1,18 @@
 # Production server
 
-Read this for deploys and ops work (Claude may do both, see CLAUDE.md).
+Read this for deploys and ops work (Claude deploys only after the user's ok, see CLAUDE.md).
 
 - **Deploy** = Actions → deploy → Run workflow (`gh workflow run deploy`; `-f ref=<sha>` rolls back,
-  `-f reset_db=true` wipes the DB, `-f wipe_people=true` with it drops users and agents too — only to start over: schema changes are migrations, applied by every deploy). It builds backend, web and
-  `tolerance-runtime` (= `arena-runtime:1`) into `ghcr.io/tolerance-dev` and runs `server.sh` on the host over SSH
+  `-f reset_db=true` wipes the DB, `-f wipe_people=true` with it drops users and agents too — only to start over: schema changes are migrations, applied by every deploy). It builds backend, web,
+  `tolerance-caddy` and `tolerance-runtime` (= `arena-runtime:1`) into `ghcr.io/tolerance-dev` and runs `server.sh` on the host over SSH
   (secrets in the `production` environment).
 - **Host**: UpCloud `STARTER-4xCPU-16GB` (pl-waw1, 3 GB swap, ~$34/month for the plan plus disk and IP; was
   `STARTER-2xCPU-4GB` until 2026-10-26), 81.27.103.131, `/opt/tolerance`, user `deploy`. Two runs at a time
   (`ARENA_RUN_CONCURRENCY`, default 2 in `compose.yml`): an agent may take 6 GB and 2 CPUs (`runs/worker.go`), the
-  stack about 1 GB. A third needs more memory first. The account is prepaid: the API reports `credits` in cents. Nothing else lives there.
-- **Backups**: `server.sh backup` dumps the DB to `/opt/tolerance/backups/` (newest 30 kept, same disk, not
-  off-site): daily at 03:17 UTC from the `deploy` crontab (installed by every deploy) and before every deploy, so a
+  stack about 1 GB. A third needs more memory first. The account is prepaid: the API reports `credits` in cents. Two other sites share the host: mentor.nualimov.dev and
+  craving.work (Caddyfile).
+- **Backups**: `server.sh backup` dumps the DB to `/opt/tolerance/backups/` (newest 30 kept, same disk; the
+  off-site copy is below): daily at 03:17 UTC from the `deploy` crontab (installed by every deploy) and before every deploy, so a
   deploy (a `reset_db` one too) leaves `arena-<time>-pre-<sha>.dump` behind. After migrating, a reset loads users,
   user_identities, sessions and agents back from that dump (all or nothing; if the columns changed it warns in the
   deploy log and leaves them in the dump). By hand: `bash server.sh restore backups/<dump> [table...]`.
@@ -22,8 +23,9 @@ Read this for deploys and ops work (Claude may do both, see CLAUDE.md).
   `_ENDPOINT=https://<account>.r2.cloudflarestorage.com`. Keep the passphrase somewhere other than the server too:
   without it the copies are useless. Get one back: `bash server.sh offsite-get arena-<time>.dump.enc`, then restore.
   A failed copy warns and doesn't fail the backup.
-- `compose.yml` and `Caddyfile` are the server's source of truth. The Caddyfile also serves `mentor.nualimov.dev`
-  (its stack is `/root/nualimov.dev`): keep that block.
+- `compose.yml`, `Caddyfile`, `config.alloy` and `server.sh` are the server's source of truth (every deploy copies
+  them over). The Caddyfile also serves `mentor.nualimov.dev` (its stack is `/root/nualimov.dev`) and `craving.work`
+  (repo tolerance-dev/craving, run from `~deploy/craving`): keep those blocks.
 - **Domains, DNS, the relay in Russia, what's left on Cloudflare**: see [Domains](#domains-bunny-the-relay-cloudflare)
   below.
 - **Live previews** are `https://p-<hex>.tolerance.cc`: the `*` script record and the wildcard certificate (below).
@@ -54,15 +56,14 @@ Read this for deploys and ops work (Claude may do both, see CLAUDE.md).
   hour and half of the hour's runs), or a queued run waiting 30+ minutes with a slot free (queue not paused). Always
   logged (`"msg":"alert"`); also sent to Telegram when `ARENA_ALERT_TELEGRAM_TOKEN` (a bot from @BotFather) and
   `ARENA_ALERT_TELEGRAM_CHAT` (your chat id) are in `/opt/tolerance/.env`. Each kind repeats at most hourly. Uptime
-  of the site itself needs an outside checker (#74).
+  of the site itself: UptimeRobot watches https://tolerance.cc from outside.
 - **Logs in Grafana Cloud** (off until set): the `alloy` service (profile `logs`, `config.alloy`) ships the stack's
-  container logs (compose project `tolerance` only: not sandboxes, not the other site) to Grafana Cloud Loki. To turn
+  container logs (compose project `tolerance` only: not sandboxes, not the other sites) to Grafana Cloud Loki. To turn
   on, add to `/opt/tolerance/.env`: `COMPOSE_PROFILES=logs`, `GRAFANA_LOKI_URL` (Grafana Cloud → Loki → Details:
   `https://logs-prod-…grafana.net/loki/api/v1/push`), `GRAFANA_LOKI_USER` (the numeric user there), `GRAFANA_LOKI_TOKEN`
   (an access policy token with `logs:write`), then deploy. Labels: `service`, `level`, `env`. Queries in Explore:
   `{service="api"} | json | status >= 500`, `{service=~"api|worker|gateway", level="ERROR"}`,
   `{service="api"} | json | msg="alert"`, `sum by (status) (count_over_time({service="api"} | json [5m]))`.
-  Uptime: UptimeRobot watches https://tolerance.cc.
 
 ## Domains: Bunny, the relay, Cloudflare
 
@@ -104,9 +105,10 @@ again until it's back). A new relay IP → change it in the script, `bunny-geo.j
 
 **Cloudflare** — what's left:
 - Nothing for **nualimov.dev** either: its NS moved to Bunny too (zone 969837, registrar Namecheap). There
-  mentor.nualimov.dev, the other site on this host, is a script record on the same `tolerance-geo` script, so it
+  mentor.nualimov.dev, one of the other sites on this host, is a script record on the same `tolerance-geo` script, so it
   gets the same RU split; Caddy gets its certificate by HTTP-01. nualimov.dev and www are plain A records to this
   host, which serves no site for them. The Cloudflare zone is left over and answers nothing.
+- **craving.work**'s DNS (DNS only, no proxy; the other site on this host besides mentor, see the Caddyfile).
 - **R2** for the off-site backups, if `BACKUP_REMOTE` points there (see Off-site copies above).
 - The GitHub `production` secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` are leftovers from the proxy days:
   nothing uses them now.

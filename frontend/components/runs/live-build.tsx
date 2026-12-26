@@ -6,10 +6,9 @@ import { SectionTitle } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { duration, usd, usedTokens } from '@/lib/format'
 import { useT } from '@/lib/i18n-client'
-import type { Live, LiveFile, LivePoint, Run } from '@/lib/types'
+import { isActive, type Live, type LiveFile, type LivePoint, type Run } from '@/lib/types'
 import { usePoll } from '@/lib/use-poll'
 import { cn } from '@/lib/utils'
-import { isActive } from './bits'
 import { agentElapsed, lastStep, useNow } from './live-runs'
 
 // The agent at work, for one run: the numbers ticking, the workspace growing file by file as in an IDE, the file it

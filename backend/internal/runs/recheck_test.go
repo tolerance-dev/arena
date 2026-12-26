@@ -52,15 +52,11 @@ func TestRecheck(t *testing.T) {
 }
 
 // Rechecking everything takes only the runs the current checks would rank, built from the current brief, that kept
-// their snapshot; and the rechecks of a user's runs don't hold the user's own runs back.
+// their snapshot.
 func TestRecheckStale(t *testing.T) {
-	f := newQuotaFixture(t)
+	f := newServiceFixture(t)
 	ctx := context.Background()
-	f.sql(`UPDATE settings SET user_queue_cap = 1, daily_runs_per_user = 100`)
-	var stale []string
-	for i := 0; i < maxOpenRunsPerUser; i++ {
-		stale = append(stale, f.startDone(1)[0])
-	}
+	stale := f.startDone(3)
 	current, gone, long, brief := f.startDone(1)[0], f.startDone(1)[0], f.startDone(1)[0], f.startDone(1)[0]
 	f.sql(`UPDATE runs SET image = 'img', agent_exit = 'ok', checks_version = 'old' WHERE id <> $1`, gone)
 	f.sql(`UPDATE runs SET checks_version = $2 WHERE id = $1`, current, checksVersion(tasks.BySlug("marketplace")))
@@ -80,8 +76,5 @@ func TestRecheckStale(t *testing.T) {
 	}
 	if st, _ := f.s.RecheckState(ctx); st.Stale != 0 || st.Queued != len(stale) {
 		t.Fatalf("after: %+v", st)
-	}
-	if _, err := f.create(f.user); err != nil {
-		t.Fatalf("the user's rechecks held their run back: %v", err)
 	}
 }

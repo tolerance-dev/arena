@@ -218,13 +218,11 @@ func (w *Worker) reap(ctx context.Context) {
 	networks := sandbox.Networks(ctx, "arena.role=run")
 	var lost, live []string
 	err = w.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		// The same refund as refundQuota: an infra_error is the platform's fault and gives the run back.
-		rows, err := tx.Query(ctx, `WITH f AS (UPDATE runs SET status = 'infra_error', finished_at = now(), updated_at = now(),
+		rows, err := tx.Query(ctx, `UPDATE runs SET status = 'infra_error', finished_at = now(), updated_at = now(),
 				failure_reason = 'the worker running it stopped (crash or restart) before the run finished'
 			WHERE status IN ('agent', 'checking') AND worker_id IS DISTINCT FROM $1
 				AND (worker_id IS NULL OR worker_id NOT IN (SELECT id FROM workers WHERE heartbeat_at > now() - make_interval(secs => $2)))
-			RETURNING id), q AS (UPDATE run_quota SET refunded = true WHERE run_id IN (SELECT id FROM f))
-			SELECT id FROM f`, w.id, beatStale.Seconds())
+			RETURNING id`, w.id, beatStale.Seconds())
 		if err != nil {
 			return err
 		}
@@ -256,7 +254,7 @@ func (w *Worker) reap(ctx context.Context) {
 	keep := map[string]bool{}
 	for _, id := range live {
 		keep[id] = true
-		keep["arena-run-"+PreviewHost(id)] = true
+		keep[runNetwork(id)] = true
 	}
 	for c, run := range containers {
 		if !keep[run] {
@@ -273,8 +271,9 @@ func (w *Worker) reap(ctx context.Context) {
 }
 
 // collectImages removes run snapshots nobody needs any more, hourly: everything finished more than a day ago
-// (deleted runs' included: the api has no docker.sock) except each agent's median run per task and limits (the
-// leaderboard's run among them, so its live preview keeps working: see medianRuns).
+// (deleted runs' included: the api has no docker.sock) except the runs the rankings stand on (medianRuns: the
+// leaderboard's, Compare's and the vote pairs' run, so its preview keeps working) and each agent's median run per
+// task, limits and checks (so runs scored by older checks or outside the task's limits can still be rechecked).
 func (w *Worker) collectImages(ctx context.Context) {
 	for {
 		keep := map[string]bool{}
@@ -301,6 +300,16 @@ func (w *Worker) collectImages(ctx context.Context) {
 			}
 			return rows.Err()
 		})
+		for _, t := range tasks.All() {
+			if err != nil {
+				break
+			}
+			var ranked map[string]Spread
+			ranked, err = medianRuns(ctx, w.pool, t.Slug)
+			for id := range ranked {
+				keep[ImageFor(id)] = true
+			}
+		}
 		var liveKept map[string]bool
 		if err == nil {
 			err = w.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -377,6 +386,10 @@ func (w *Worker) process(ctx context.Context, id string) {
 		return tx.QueryRow(ctx, `SELECT r.task, r.agent_id, r.manifest, r.time_limit_s, r.token_budget, a.bundle, r.recheck
 			FROM runs r JOIN agents a ON a.id = r.agent_id WHERE r.id = $1`, id).Scan(&c.task, &c.agentID, &manifest, &limitS, &c.budget, &c.bundle, &c.recheck)
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		log.Info("run deleted before it started")
+		return
+	}
 	if err == nil {
 		err = json.Unmarshal(manifest, &c.manifest)
 	}
@@ -385,7 +398,7 @@ func (w *Worker) process(ctx context.Context, id string) {
 	}
 	c.timeLimit = time.Duration(limitS) * time.Second
 	// The agent, and later the app and the checker, live on the run's own network with only the gateway.
-	c.network = "arena-run-" + PreviewHost(id)
+	c.network = runNetwork(id)
 	if err == nil {
 		if err = sandbox.CreateNetwork(ctx, c.network, "run"); err == nil {
 			defer sandbox.RemoveNetwork(c.network)
@@ -402,20 +415,28 @@ func (w *Worker) process(ctx context.Context, id string) {
 	} else if ctx.Err() != nil {
 		// The worker gave the run up (drain ran out or abort): its containers are gone with the deferred removes.
 		log.Warn("run stopped by the worker shutting down")
-		_ = w.exec(context.Background(), refundQuota(`UPDATE runs SET status = 'infra_error', finished_at = now(), updated_at = now(),
-			failure_reason = 'the worker shut down before the run finished' WHERE id = $1 AND status IN ('agent', 'checking')
-			RETURNING id`), id)
+		if err := w.exec(context.Background(), `UPDATE runs SET status = 'infra_error', finished_at = now(), updated_at = now(),
+			failure_reason = 'the worker shut down before the run finished' WHERE id = $1 AND status IN ('agent', 'checking')`, id); err != nil {
+			log.Error("mark run infra_error", "err", err)
+		}
 	} else if err != nil {
 		log.Error("run failed", "err", err)
 		reason := err.Error()
 		if len(reason) > 500 {
 			reason = reason[:500]
 		}
-		_ = w.exec(context.Background(), refundQuota(`UPDATE runs SET status = 'infra_error', failure_reason = $2, finished_at = now(), updated_at = now()
-			WHERE id = $1 AND status IN ('agent', 'checking') RETURNING id`), id, reason)
+		if err := w.exec(context.Background(), `UPDATE runs SET status = 'infra_error', failure_reason = $2, finished_at = now(), updated_at = now()
+			WHERE id = $1 AND status IN ('agent', 'checking')`, id, reason); err != nil {
+			log.Error("mark run infra_error", "err", err)
+		}
 	}
-	_ = w.exec(context.Background(), `DELETE FROM gateway_tokens WHERE run_id = $1`, id)
+	if err := w.exec(context.Background(), `DELETE FROM gateway_tokens WHERE run_id = $1`, id); err != nil {
+		log.Error("delete run tokens", "err", err)
+	}
 }
+
+// runNetwork is the run's own internal network: the agent, the app and the checker, with only the gateway.
+func runNetwork(runID string) string { return "arena-run-" + PreviewHost(runID) }
 
 func newToken() (token, hash string) {
 	var b [24]byte
@@ -423,8 +444,7 @@ func newToken() (token, hash string) {
 		panic(err)
 	}
 	token = "arena-run-" + hex.EncodeToString(b[:])
-	sum := sha256.Sum256([]byte(token))
-	return token, hex.EncodeToString(sum[:])
+	return token, TokenHash(token)
 }
 
 // TokenHash is how the gateway looks a token up.
@@ -440,12 +460,16 @@ func (w *Worker) issueToken(ctx context.Context, runID, purpose string, ttl time
 	return token, err
 }
 
-// stillActive reports whether the run is still in status (a cancel flips it).
+// stillActive reports whether the run is still in status: a cancel flips it, and deleting the run (its agent or its
+// owner's account) removes the row, which ends it too.
 func (w *Worker) stillActive(ctx context.Context, id, status string) bool {
 	var s string
 	err := w.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT status FROM runs WHERE id = $1`, id).Scan(&s)
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false
+	}
 	return err != nil || s == status // on a db error, keep going
 }
 
@@ -529,11 +553,12 @@ func (w *Worker) build(ctx context.Context, c claimed, log *slog.Logger) error {
 				return tx.QueryRow(ctx, `SELECT status, tokens_in + tokens_out + tokens_cache_write, token_budget, coalesce(agent_exit, '')
 					FROM runs WHERE id = $1`, c.id).Scan(&status, &used, &budget, &mark)
 			})
-			if err != nil {
-				continue
-			}
 			reason := ""
 			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				reason = "deleted" // the run, its agent or its owner's account was deleted
+			case err != nil:
+				continue
 			case status != "agent":
 				reason = "cancelled"
 			case mark == "key_rejected":
@@ -567,8 +592,8 @@ func (w *Worker) build(ctx context.Context, c claimed, log *slog.Logger) error {
 	stopMu.Lock()
 	reason := stopReason
 	stopMu.Unlock()
-	if reason == "cancelled" {
-		return nil
+	if reason == "cancelled" || reason == "deleted" {
+		return nil // check sees the run isn't checking and skips it
 	}
 	secs := int(math.Round(time.Since(started).Seconds()))
 	// The gateway's mark as the agent left it: the agent may have exited on the provider's refusal before the watch
@@ -581,12 +606,11 @@ func (w *Worker) build(ctx context.Context, c claimed, log *slog.Logger) error {
 		reason = mark
 	}
 	if reason == "key_rejected" {
-		// Nothing to check: the agent never got a model. Done without a score, and the run doesn't count against
-		// the owner's limits.
+		// Nothing to check: the agent never got a model. Done without a score.
 		_ = w.exec(ctx, `DELETE FROM gateway_tokens WHERE run_id = $1 AND purpose = 'agent'`, c.id)
 		log.Info("agent finished", "exit", reason, "seconds", secs)
-		return w.exec(ctx, refundQuota(`UPDATE runs SET status = 'done', agent_exit = 'key_rejected', agent_seconds = $2, agent_log = $3,
-			finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'agent' RETURNING id`), c.id, secs, sanitize.CleanLog(res.Output, maxLog))
+		return w.exec(ctx, `UPDATE runs SET status = 'done', agent_exit = 'key_rejected', agent_seconds = $2, agent_log = $3,
+			finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'agent'`, c.id, secs, sanitize.CleanLog(res.Output, maxLog))
 	}
 	exit := "ok"
 	switch {
@@ -600,9 +624,9 @@ func (w *Worker) build(ctx context.Context, c claimed, log *slog.Logger) error {
 	_ = w.exec(ctx, `DELETE FROM gateway_tokens WHERE run_id = $1 AND purpose = 'agent'`, c.id)
 	log.Info("agent finished", "exit", exit, "seconds", secs)
 	if cutByGateway(mark, exit) {
-		// Not the agent's failure: no score, and the run doesn't count against the owner's limits.
-		err := w.exec(ctx, refundQuota(`UPDATE runs SET status = 'infra_error', failure_reason = $2, agent_exit = $3, agent_seconds = $4,
-			agent_log = $5, finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'agent' RETURNING id`),
+		// Not the agent's failure: no score.
+		err := w.exec(ctx, `UPDATE runs SET status = 'infra_error', failure_reason = $2, agent_exit = $3, agent_seconds = $4,
+			agent_log = $5, finished_at = now(), updated_at = now() WHERE id = $1 AND status = 'agent'`,
 			c.id, gatewayRestartReason, exit, secs, sanitize.CleanLog(res.Output, maxLog))
 		if err != nil {
 			return err
@@ -689,9 +713,12 @@ func (w *Worker) check(ctx context.Context, c claimed, log *slog.Logger) error {
 	if !w.stillActive(ctx, c.id, "checking") {
 		return nil
 	}
+	task := tasks.BySlug(c.task)
+	if task == nil {
+		return errors.New("the task left the catalog")
+	}
 	stop, endWatch := w.watchStatus(ctx, c.id, "checking")
 	defer endWatch()
-	task := tasks.BySlug(c.task)
 	image := ImageFor(c.id)
 	hex := PreviewHost(c.id)
 	labels := map[string]string{"arena.run": c.id, "arena.role": "check"}

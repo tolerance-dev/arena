@@ -11,7 +11,7 @@ import (
 // An agent keyed with a personal subscription runs only for its owner: another admin, who may run anyone's agent,
 // must not spend it, and neither may a call without a signed-in actor.
 func TestSubscriptionRunsOnlyForItsOwner(t *testing.T) {
-	f := newQuotaFixture(t)
+	f := newServiceFixture(t)
 	f.sql(`UPDATE agents SET provider = 'claude-sub' WHERE id = $1`, f.agent)
 	other := idgen.New("usr")
 	f.sql(`INSERT INTO users (id, email, handle) VALUES ($1, $1 || '@example.com', $1)`, other)

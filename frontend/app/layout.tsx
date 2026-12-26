@@ -6,7 +6,7 @@ import { SITE_URL } from '@/lib/server-api'
 import { LocaleProvider } from '@/lib/i18n-client'
 import { getLocale, getT } from '@/lib/i18n-server'
 
-// Inter, as on linear.app: one variable family for UI and headings.
+// Inter, as on linear.app: the UI text; titles and big numbers use the serif below.
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' })
 // Display headings and big numerals (`serif`), the editorial voice the agents' own apps use.
 const serif = Source_Serif_4({ subsets: ['latin', 'cyrillic'], variable: '--font-source-serif' })
