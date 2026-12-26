@@ -2,12 +2,12 @@ package runs
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"math"
 	"math/rand/v2"
-	"net/http"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -67,6 +67,13 @@ const (
 // only by looking it up.
 func alias() string { return strings.TrimPrefix(idgen.New("x"), "x_") }
 
+// VoterKey names an anonymous voter (the site is a showcase: visitors don't sign in) by a hash of their browser's
+// voter cookie, so the table holds no token that could vote as them. One vote per voter key and pair.
+func VoterKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return "c:" + hex.EncodeToString(sum[:16])
+}
+
 type pairKey struct{ a, b string }
 
 func keyOf(x, y string) pairKey {
@@ -76,10 +83,9 @@ func keyOf(x, y string) pairKey {
 	return pairKey{x, y}
 }
 
-// NextPair picks two apps for userID to compare: each agent's median run at the task (as on Compare) whose app
-// started, not the voter's own agents, a pair they haven't voted on, the pairs with the fewest votes first. task ""
-// means any task. userID "" is a guest: they see the pair, and signing in to vote claims it. nil = nothing left.
-func (s *Service) NextPair(ctx context.Context, userID, task string) (*Pair, error) {
+// NextPair picks two apps for voter to compare: each agent's median run at the task (as on Compare) whose app started,
+// a pair they haven't voted on, the pairs with the fewest votes first. task "" means any task. nil = nothing left.
+func (s *Service) NextPair(ctx context.Context, voter, task string) (*Pair, error) {
 	slugs := []string{task}
 	if task == "" {
 		slugs = nil
@@ -91,7 +97,7 @@ func (s *Service) NextPair(ctx context.Context, userID, task string) (*Pair, err
 		return nil, invalid("Unknown task")
 	}
 	for _, slug := range slugs {
-		p, err := s.nextPairAt(ctx, userID, slug)
+		p, err := s.nextPairAt(ctx, voter, slug)
 		if p != nil || err != nil {
 			return p, err
 		}
@@ -99,30 +105,15 @@ func (s *Service) NextPair(ctx context.Context, userID, task string) (*Pair, err
 	return nil, nil
 }
 
-func (s *Service) nextPairAt(ctx context.Context, userID, task string) (*Pair, error) {
+func (s *Service) nextPairAt(ctx context.Context, voter, task string) (*Pair, error) {
 	all, err := s.Compare(ctx, task)
 	if err != nil {
 		return nil, err
 	}
-	mine := map[string]bool{}
 	voted := map[pairKey]bool{}
 	counts := map[pairKey]int{}
 	err = s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id FROM agents WHERE owner_id = $1`, userID)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var id string
-			if err := rows.Scan(&id); err != nil {
-				return err
-			}
-			mine[id] = true
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		rows, err = tx.Query(ctx, `SELECT run_a, run_b, user_id = $2 FROM pair_votes WHERE task = $1`, task, userID)
+		rows, err := tx.Query(ctx, `SELECT run_a, run_b, coalesce(voter = $2, false) FROM pair_votes WHERE task = $1`, task, voter)
 		if err != nil {
 			return err
 		}
@@ -145,7 +136,7 @@ func (s *Service) nextPairAt(ctx context.Context, userID, task string) (*Pair, e
 	}
 	var cands []Run
 	for _, r := range all {
-		if r.AppStarted && r.HasShot && !mine[r.Agent.ID] {
+		if r.AppStarted && r.HasShot {
 			cands = append(cands, r)
 		}
 	}
@@ -192,8 +183,8 @@ func (s *Service) nextPairAt(ctx context.Context, userID, task string) (*Pair, e
 		if _, err := tx.Exec(ctx, `DELETE FROM vote_pairs WHERE created_at < now() - $1::interval`, votePairTTL); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO vote_pairs (id, user_id, task, run_a, run_b, alias_a, alias_b) VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6, $7)`,
-			pair.ID, userID, task, o.a.ID, o.b.ID, pair.A.Alias, pair.B.Alias)
+		_, err := tx.Exec(ctx, `INSERT INTO vote_pairs (id, task, run_a, run_b, alias_a, alias_b) VALUES ($1, $2, $3, $4, $5, $6)`,
+			pair.ID, task, o.a.ID, o.b.ID, pair.A.Alias, pair.B.Alias)
 		return err
 	})
 	if err != nil {
@@ -223,19 +214,17 @@ func (s *Service) VoteShot(ctx context.Context, side, column string) ([]byte, er
 type Reveal struct {
 	A AgentRef `json:"a"`
 	B AgentRef `json:"b"`
-	// CountsAt is when the voter's account is voteAccountAge old and their votes start counting (absent once they do).
-	CountsAt *time.Time `json:"counts_at,omitempty"`
 }
 
-// Vote records userID's pick in the pair they were handed, or in a guest's pair (a guest signs in to vote): winner is
-// "a", "b" or "tie". Both must be finished runs of different agents at one task, neither of them the voter's.
-func (s *Service) Vote(ctx context.Context, userID, pairID, winner string) (Reveal, error) {
+// Vote records voter's pick in a pair handed out by NextPair: winner is "a", "b" or "tie". Both must be finished runs of
+// different agents at one task.
+func (s *Service) Vote(ctx context.Context, voter, pairID, winner string) (Reveal, error) {
 	if winner != "a" && winner != "b" && winner != "tie" {
 		return Reveal{}, invalid(`winner must be "a", "b" or "tie"`)
 	}
 	var a, b string
 	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT run_a, run_b FROM vote_pairs WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)`, pairID, userID).Scan(&a, &b)
+		return tx.QueryRow(ctx, `SELECT run_a, run_b FROM vote_pairs WHERE id = $1`, pairID).Scan(&a, &b)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Reveal{}, httpx.StateConflict("This pair has expired: load the next one")
@@ -270,23 +259,9 @@ func (s *Service) Vote(ctx context.Context, userID, pairID, winner string) (Reve
 			winner = "a"
 		}
 	}
-	var countsAt *time.Time
 	err = s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var blocked bool
-		var own int
-		if err := tx.QueryRow(ctx, `SELECT u.blocked, (SELECT count(*) FROM agents WHERE id IN ($2, $3) AND owner_id = u.id),
-				CASE WHEN u.created_at > now() - $4::interval THEN u.created_at + $4::interval END
-			FROM users u WHERE u.id = $1`, userID, ra.Agent.ID, rb.Agent.ID, voteAccountAge).Scan(&blocked, &own, &countsAt); err != nil {
-			return err
-		}
-		if blocked {
-			return httpx.New(http.StatusForbidden, "blocked", "Your account can't vote")
-		}
-		if own > 0 {
-			return invalid("You can't vote on your own agent's app")
-		}
-		tag, err := tx.Exec(ctx, `INSERT INTO pair_votes (user_id, task, run_a, run_b, winner) VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT DO NOTHING`, userID, ra.Task, a, b, winner)
+		tag, err := tx.Exec(ctx, `INSERT INTO pair_votes (voter, task, run_a, run_b, winner) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT DO NOTHING`, voter, ra.Task, a, b, winner)
 		if err == nil && tag.RowsAffected() == 0 {
 			return httpx.StateConflict("You have already voted on this pair")
 		}
@@ -299,11 +274,7 @@ func (s *Service) Vote(ctx context.Context, userID, pairID, winner string) (Reve
 	if err != nil {
 		return Reveal{}, err
 	}
-	if countsAt != nil {
-		u := countsAt.UTC()
-		countsAt = &u
-	}
-	return Reveal{A: ra.Agent, B: rb.Agent, CountsAt: countsAt}, nil
+	return Reveal{A: ra.Agent, B: rb.Agent}, nil
 }
 
 // CachedRatings is Ratings kept for publicTTL: every run page and task page asks for it.
@@ -313,15 +284,15 @@ func (s *Service) CachedRatings(ctx context.Context, task string) (map[string]Ra
 
 // Ratings rates the task's agents (keyed by agent id) from all its votes at once (bradleyTerry), so the order of the
 // votes doesn't matter. A vote counts for the agent even after a newer run became its leaderboard run: it is the
-// agent being ranked. Votes of blocked users, and those cast in an account younger than voteAccountAge (they count
-// once it is that old), are left out.
+// agent being ranked. Anonymous votes count; of the earlier signed-in votes, those of blocked users and those cast in
+// an account younger than voteAccountAge (they count once it is that old) are left out.
 func (s *Service) Ratings(ctx context.Context, task string) (map[string]Rating, error) {
 	out := map[string]Rating{}
 	var games []game
 	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT ra.agent_id, rb.agent_id, v.winner FROM pair_votes v
-			JOIN runs ra ON ra.id = v.run_a JOIN runs rb ON rb.id = v.run_b JOIN users u ON u.id = v.user_id
-			WHERE v.task = $1 AND NOT u.blocked AND u.created_at <= now() - $2::interval`, task, voteAccountAge)
+			JOIN runs ra ON ra.id = v.run_a JOIN runs rb ON rb.id = v.run_b LEFT JOIN users u ON u.id = v.user_id
+			WHERE v.task = $1 AND (v.user_id IS NULL OR (NOT u.blocked AND u.created_at <= now() - $2::interval))`, task, voteAccountAge)
 		if err != nil {
 			return err
 		}

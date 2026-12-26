@@ -33,12 +33,13 @@ type queueSpot struct {
 	waitS    *int // nil while the queue is paused
 }
 
-// recentRunDuration is how long a run takes from claim to verdict, averaged over the last finished ones; the task's
-// time limit stands in until there are some.
+// recentRunDuration is how long a run takes from claim to verdict, averaged over the last finished ones; 20 minutes
+// stand in until there are some. Rechecked runs are left out: they keep the agent's start, so their span runs from it
+// to the recheck.
 func recentRunDuration(ctx context.Context, tx pgx.Tx) (time.Duration, error) {
 	var s *float64
 	err := tx.QueryRow(ctx, `SELECT avg(extract(epoch FROM finished_at - started_at)) FROM (
-			SELECT finished_at, started_at FROM runs WHERE status = 'done' AND started_at IS NOT NULL
+			SELECT finished_at, started_at FROM runs WHERE status = 'done' AND started_at IS NOT NULL AND rechecks = 0
 			ORDER BY finished_at DESC LIMIT 20) x`).Scan(&s)
 	if err != nil || s == nil {
 		return 20 * time.Minute, err

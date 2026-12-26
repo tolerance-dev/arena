@@ -17,7 +17,7 @@ const TICKS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 5
 const BAND = 72, H = 300, PAD = { l: 40, r: 16, t: 20, b: 48 }
 
 // Agents that nobody beats on both: no other is at least as good for no more money. Cheapest first.
-export function frontier(points: Standing[]): Set<string> {
+function frontier(points: Standing[]): Set<string> {
   const out = new Set<string>()
   let best = -1
   for (const p of [...points].sort((a, b) => a.cost! - b.cost! || b.average - a.average)) {
@@ -52,7 +52,7 @@ export function CostChart({ rows }: { rows: Standing[] }) {
   const line = points.filter((p) => edge.has(p.id)).sort((a, b) => a.cost! - b.cost!)
 
   return (
-    <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_4px_16px_-4px_rgb(16_24_40/0.06)]" aria-labelledby="cost-title">
+    <section className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-card" aria-labelledby="cost-title">
       <h2 id="cost-title" className="serif text-[32px] leading-tight">{t('Оценка и цена', 'Score and cost')}</h2>
       <p className="mt-1 text-body text-muted-foreground">{t('Выше и левее — лучше. Линия — лучшие за свои деньги.', 'Up and left is better. The line: best for the money.')}</p>
       <div ref={box} className="mt-4" style={{ height: H }}>

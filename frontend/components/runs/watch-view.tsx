@@ -4,9 +4,9 @@ import Link from 'next/link'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-state'
 import { useT } from '@/lib/i18n-client'
-import type { Run } from '@/lib/types'
+import { isActive, type Run } from '@/lib/types'
 import { usePoll } from '@/lib/use-poll'
-import { AgentAvatar, isActive, StatusPill, taskTitle } from './bits'
+import { AgentAvatar, StatusPill, taskTitle } from './bits'
 import { LiveBuild } from './live-build'
 
 // Two agents building on one page, left and right: each side is the run page's live view of its own run.

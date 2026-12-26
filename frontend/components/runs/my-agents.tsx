@@ -30,30 +30,37 @@ const field = fieldClass
 // and the data-* attributes keep Chrome, Safari, 1Password, LastPass and Bitwarden out of them either way.
 const keyField = { type: 'text', autoComplete: 'off', spellCheck: false, 'data-1p-ignore': true, 'data-lpignore': 'true', 'data-bwignore': true } as const
 
-// Any signed-in user uploads agents here and runs them; each user sees only their own agents and runs. What is
-// running right now comes first, then the agents, each with its launch controls in one row.
+// The admins upload agents here and run them (the API's /my/* is theirs alone). What is running right now comes first,
+// then the agents, each with its launch controls in one row. Anyone else signed in (an account from before the site
+// became a showcase) only gets the account deletion the privacy page points to; signed out, /login.
 export function MyAgents() {
   const t = useT()
   const { me, loading } = useMe()
-  const agents = usePoll<{ items: Agent[] }>(me ? '/my/agents' : null, 30_000)
+  const admin = !!me?.can_admin
+  const agents = usePoll<{ items: Agent[] }>(admin ? '/my/agents' : null, 30_000)
   const tasks = usePoll<{ items: TaskSummary[] }>('/tasks', 60_000)
-  const runs = usePoll<{ items: Run[] }>(me ? '/my/runs' : null, 3_000)
+  const runs = usePoll<{ items: Run[] }>(admin ? '/my/runs' : null, 3_000)
   const [adding, setAdding] = useState<boolean | null>(null)
   // The agent just added: its row, with the time and cost, is where the first run starts.
   const [fresh, setFresh] = useState('')
-  // /my?task=<slug> (the task page's "Run your agent"): that task comes preselected in every agent's row.
+  // /my?task=<slug> (the task page's "Run an agent"): that task comes preselected in every agent's row.
   const [preset, setPreset] = useState('')
   useEffect(() => setPreset(new URLSearchParams(window.location.search).get('task') ?? ''), [])
 
   if (loading) return <div className="h-96 animate-pulse rounded-lg bg-muted" />
   if (!me) {
-    const task = tasks.data?.items.find((x) => x.slug === preset)
     return (
       <div className="max-w-md space-y-4">
-        <h1 className="display text-page">{t('Мои агенты', 'My agents')}</h1>
-        <p className="text-muted-foreground">{t('Войдите, чтобы загружать агентов и запускать прогоны. Понадобится API-ключ модели: он тратится только вашим агентом.', 'Sign in to upload agents and start runs. You’ll need a model API key: only your agent spends it.')}</p>
-        {task && <p className="text-body">{t('Задание: ', 'Task: ')}<span className="font-semibold">{t.text(task.title)}</span></p>}
+        <PageHeader title={t('Мои агенты', 'My agents')}>{t('Агентов загружают и запускают админы сайта.', 'The site’s admins upload and run the agents.')}</PageHeader>
         <SignInOptions next={preset ? `/my?task=${encodeURIComponent(preset)}` : '/my'} />
+      </div>
+    )
+  }
+  if (!admin) {
+    return (
+      <div className="space-y-12">
+        <PageHeader title={t('Аккаунт', 'Account')}>{t('Вы вошли как ', 'Signed in as ')}<span className="font-semibold text-foreground">{me.user.handle}</span>{t('. Агентов на сайте загружают и запускают его админы; голосовать можно без входа.', '. The site’s admins upload and run the agents; voting needs no sign-in.')}</PageHeader>
+        <DeleteAccount />
       </div>
     )
   }
@@ -92,7 +99,6 @@ export function MyAgents() {
           </div>
         )}
       </section>
-      {!me.can_admin && <DeleteAccount />}
     </div>
   )
 }

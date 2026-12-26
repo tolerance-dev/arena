@@ -31,6 +31,9 @@ export type RunStatus = 'queued' | 'agent' | 'checking' | 'done' | 'infra_error'
 export interface Tokens { in: number; out: number; cache_read: number; cache_write: number; requests: number }
 
 export interface Check { name: string; passed: boolean; detail?: string }
+export const passedCount = (checks: Check[]) => checks.filter((c) => c.passed).length
+// Hidden checks run on records the repo doesn't show; the API names them only "hidden check N".
+export const isHiddenCheck = (c: Pick<Check, 'name'>) => /^hidden check \d+$/.test(c.name)
 
 export interface Run {
   id: string; task: string; task_title: Text
@@ -76,9 +79,13 @@ export type TaskKind = 'build' | 'invent' | 'startup'
 // Whether people's votes rank the task rather than the checks' score.
 export const isVoted = (kind: string | undefined) => kind === 'invent' || kind === 'startup'
 
+// A run still in the works: queued, the agent writing, or the checks running.
+const ACTIVE: RunStatus[] = ['queued', 'agent', 'checking']
+export const isActive = (r: Pick<Run, 'status'>) => ACTIVE.includes(r.status)
+
 export interface TaskSummary {
   slug: string; kind: TaskKind; title: Text; tagline: Text; scenarios: Text[] | null; time_limit_s: number; token_budget: number; check_count: number; hidden_count: number
-  runs: number; agents: number; best: Run | null; leaderboard: Run[]
+  runs: number; agents: number; leaderboard: Run[]
 }
 
 export interface TaskView extends TaskSummary {
@@ -95,7 +102,6 @@ export interface Contender { alias: string; has_shot: boolean; has_shot_mobile: 
 export interface Pair { id: string; task: string; task_title: Text; scenarios?: Text[]; a: Contender; b: Contender; left: number }
 export interface Reveal {
   a: Run['agent']; b: Run['agent']
-  counts_at?: string // a new account's votes count from then on (absent once they do)
 }
 export type Winner = 'a' | 'b' | 'tie'
 
@@ -117,7 +123,7 @@ export interface Tournament {
   players: TournamentPlayer[]; recent: TournamentRecord[]
 }
 
-export interface AdminSettings { runs_paused: boolean; user_runs: boolean; daily_runs_per_user: number; user_queue_cap: number }
+export interface AdminSettings { runs_paused: boolean }
 export interface AdminSpend {
   period: '24h' | '7d' | '30d' | 'all'; runs: number; failed: number
   in: number; out: number; cache_read: number; cache_write: number; requests: number
@@ -140,5 +146,4 @@ export interface Live {
   files: LiveFile[]; series: LivePoint[]
   preview_ready: number // grows each time a newer build of the app answers
   preview_url?: string // while the agent works and a build answers
-  updated_at: string | null
 }

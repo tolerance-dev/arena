@@ -14,7 +14,7 @@ ARG KIMI_CODE_VERSION=2.3.1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl git sqlite3 xz-utils jq ripgrep \
  && rm -rf /var/lib/apt/lists/* \
- && arch="$(dpkg --print-architecture)"; case "$arch" in amd64) arch=x64;; esac \
+ && { arch="$(dpkg --print-architecture)"; case "$arch" in amd64) arch=x64;; esac; } \
  && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${arch}.tar.xz" \
     | tar -xJ -C /usr/local --strip-components=1 --exclude='*.md' --exclude=LICENSE \
  && npm install -g --no-fund --no-audit "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "@openai/codex@${CODEX_VERSION}" \

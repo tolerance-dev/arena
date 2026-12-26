@@ -53,7 +53,7 @@ func TestCleanLogKeepsOrdinaryOutput(t *testing.T) {
 }
 
 func TestCleanLogStripsTerminalCodes(t *testing.T) {
-	got := CleanLog("\x1b[32mok\x1b[0m\tdone\r\n\x07next​", 1<<20)
+	got := CleanLog("\x1b[32mok\x1b[0m\tdone\r\n\x07next\u200b", 1<<20)
 	if want := "ok\tdone\nnext"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

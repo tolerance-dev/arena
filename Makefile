@@ -143,7 +143,8 @@ docker:
 # Everyday check: fmt, vet, tests, typecheck. The database tests (internal/platform/db/dbtest) make their own
 # throwaway databases in this checkout's postgres.
 test-fast: db
-	cd backend && test -z "$$(gofmt -l .)" && go vet ./... && \
+	cd backend && unformatted=$$(gofmt -l .) && { [ -z "$$unformatted" ] || { echo "gofmt -w these:" >&2; echo "$$unformatted" >&2; false; }; } && \
+		go vet ./... && \
 		ARENA_TEST_DATABASE_URL="postgres://arena_migrate:$(POSTGRES_PASSWORD)@127.0.0.1:$(PG_PORT)/arena?sslmode=disable" go test ./...
 	cd frontend && pnpm typecheck
 

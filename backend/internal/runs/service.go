@@ -1,13 +1,14 @@
 // Package runs runs an agent at a task end to end: the agent builds the app in a sandbox with only the gateway
-// reachable, the platform snapshots the result, counts the code, starts the app, runs the task's API checks, takes
-// screenshots and scores it by the share of checks passed (people rank the apps by voting, votes.go).
+// reachable, the platform snapshots the result, counts the code, starts the app, runs the task's checks, takes
+// screenshots and scores it (Score: half the share of API and page checks passed plus half the share of browser
+// checks passed; the share of all checks when a task has no browser checks). People also rank the apps in blind
+// pairwise votes (votes.go).
 package runs
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -15,7 +16,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"tolerance/internal/admin"
 	"tolerance/internal/identity"
 	"tolerance/internal/platform/db"
 	"tolerance/internal/platform/httpx"
@@ -30,10 +30,12 @@ type Service struct {
 	PreviewURL string
 	// Slots is how many runs the worker runs at once (ARENA_RUN_CONCURRENCY), for the queue's wait estimate.
 	Slots int
-	// VoteAllowed rate-limits votes (by user and client address); nil = no limit.
-	VoteAllowed func(r *http.Request, userID string) bool
-	// GuestPairAllowed rate-limits the pairs handed to guests (by client address); nil = no limit.
+	// VoteAllowed rate-limits votes (by voter key and client address); nil = no limit.
+	VoteAllowed func(r *http.Request, voterKey string) bool
+	// GuestPairAllowed rate-limits the pairs handed to anonymous voters (by client address); nil = no limit.
 	GuestPairAllowed func(r *http.Request) bool
+	// SecureCookies marks the anonymous voter cookie Secure (https in prod).
+	SecureCookies bool
 	// public keeps the public reads for a few seconds (memo.go).
 	public memo
 }
@@ -263,10 +265,10 @@ func (s *Service) query(ctx context.Context, where string, args ...any) ([]Run, 
 	return out, err
 }
 
-// Recent lists the latest runs, optionally of one task, one agent or in one status.
-func (s *Service) Recent(ctx context.Context, task, agentID, status string, limit int) ([]Run, error) {
-	return s.query(ctx, `WHERE ($1 = '' OR r.task = $1) AND ($2 = '' OR r.agent_id = $2) AND ($3 = '' OR r.status = $3)
-		ORDER BY r.created_at DESC LIMIT $4`, task, agentID, status, limit)
+// Recent lists the latest runs, optionally of one task or one agent.
+func (s *Service) Recent(ctx context.Context, task, agentID string, limit int) ([]Run, error) {
+	return s.query(ctx, `WHERE ($1 = '' OR r.task = $1) AND ($2 = '' OR r.agent_id = $2)
+		ORDER BY r.created_at DESC LIMIT $3`, task, agentID, limit)
 }
 
 // Active lists every queued and running run, oldest first.
@@ -383,9 +385,13 @@ type Spread struct {
 // for the agent, so that an agent run ten times doesn't outrank one run three times by luck alone. With an even
 // count it is the lower of the two middle runs. Ties: fewer tokens, then faster.
 func (s *Service) medianRuns(ctx context.Context, task string) (map[string]Spread, error) {
+	return medianRuns(ctx, s.pool, task)
+}
+
+func medianRuns(ctx context.Context, pool *db.Pool, task string) (map[string]Spread, error) {
 	limit, budget, checks := taskLimits(task)
 	out := map[string]Spread{}
-	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err := pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, n, lo, hi FROM (
 				SELECT id, row_number() OVER w AS rn, count(*) OVER a AS n, min(score) OVER a AS lo, max(score) OVER a AS hi
 				FROM runs WHERE task = $1 AND status = 'done' AND score IS NOT NULL`+rankedLimits+`
@@ -450,7 +456,6 @@ type TaskSummary struct {
 	HiddenCount int          `json:"hidden_count"`
 	Runs        int          `json:"runs"`
 	Agents      int          `json:"agents"`
-	Best        *Run         `json:"best"`
 	Leaderboard []Run        `json:"leaderboard"`
 }
 
@@ -463,13 +468,8 @@ func (s *Service) Summary(ctx context.Context, t *tasks.Task) (TaskSummary, erro
 	if err != nil {
 		return ts, err
 	}
-	if ts.Leaderboard, err = s.Leaderboard(ctx, t.Slug); err != nil {
-		return ts, err
-	}
-	if len(ts.Leaderboard) > 0 {
-		ts.Best = &ts.Leaderboard[0]
-	}
-	return ts, nil
+	ts.Leaderboard, err = s.Leaderboard(ctx, t.Slug)
+	return ts, err
 }
 
 // Summaries is every task with its leaderboard: all the home page and the standings need, in one request.
@@ -487,23 +487,9 @@ func (s *Service) Summaries(ctx context.Context) ([]TaskSummary, error) {
 
 func invalid(msg string) error { return httpx.New(http.StatusBadRequest, "invalid_run", msg) }
 
-// Per-user limits for non-admins: one run server is shared by everyone. The daily limit (admin.Settings, changed on
-// /admin) counts run_quota rows, which stay when a run or its agent is deleted. Only the worker's infra_error (the
-// platform's fault) gives the quota back (refundQuota); a cancel doesn't, whoever made it: the run took a slot and
-// may have spent tokens. The queue cap counts non-admins' queued runs (those with a run_quota row): the owner's
-// tournament doesn't fill it. Neither counts an admin's recheck of a user's run: the user didn't start it.
-const maxOpenRunsPerUser = 3
-
-// refundQuota wraps an UPDATE of runs to infra_error ending in RETURNING id: it also gives those runs' daily quota
-// back, and returns how many runs the UPDATE changed.
-func refundQuota(update string) string {
-	return `WITH f AS (` + update + `), q AS (UPDATE run_quota SET refunded = true WHERE run_id IN (SELECT id FROM f))
-		SELECT count(*) FROM f`
-}
-
 // Create queues a run of agentID at task. Zero limits take the task's defaults. ownerID is the caller's scope
-// (identity.OwnerScope): a user may run only their own agents, within the per-user limits and the task's time limit
-// and token budget; "" (an admin) may run any agent with any limits (runs over the task's are left out of the rankings).
+// (identity.OwnerScope): a user may run only their own agents, within the task's time limit and token budget; ""
+// (an admin) may run any agent with any limits (runs over the task's are left out of the rankings).
 func (s *Service) Create(ctx context.Context, ownerID, agentID, task string, timeLimitS int, tokenBudget int64) (Run, error) {
 	t := tasks.BySlug(task)
 	if t == nil {
@@ -529,37 +515,6 @@ func (s *Service) Create(ctx context.Context, ownerID, agentID, task string, tim
 	}
 	id := idgen.New("run")
 	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		if ownerID != "" {
-			// The user's row lock serializes their creates: a parallel one waits here and then counts this run.
-			if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, ownerID); err != nil {
-				return err
-			}
-			if err := admin.CanCreate(ctx, tx, ownerID); err != nil {
-				return err
-			}
-			set, err := admin.Load(ctx, tx)
-			if err != nil {
-				return err
-			}
-			var open, day, queued int
-			if err := tx.QueryRow(ctx, `SELECT
-					(SELECT count(*) FROM runs r JOIN agents a ON a.id = r.agent_id
-						WHERE a.owner_id = $1 AND r.status IN ('queued', 'agent', 'checking') AND NOT r.recheck),
-					(SELECT count(*) FROM run_quota WHERE user_id = $1 AND NOT refunded AND created_at > now() - interval '1 day'),
-					(SELECT count(*) FROM runs r JOIN run_quota q ON q.run_id = r.id WHERE r.status = 'queued' AND NOT r.recheck)`,
-				ownerID).Scan(&open, &day, &queued); err != nil {
-				return err
-			}
-			if open >= maxOpenRunsPerUser {
-				return httpx.New(http.StatusTooManyRequests, "too_many_runs", fmt.Sprintf("You already have %d runs queued or running: wait for one to finish", maxOpenRunsPerUser))
-			}
-			if day >= set.DailyRuns {
-				return httpx.New(http.StatusTooManyRequests, "too_many_runs", fmt.Sprintf("You have started %d runs in the last 24 hours: try again later", set.DailyRuns))
-			}
-			if set.UserQueueCap > 0 && queued >= set.UserQueueCap {
-				return httpx.New(http.StatusTooManyRequests, "queue_full", "The queue is full: come back tomorrow, and meanwhile vote on the apps already built")
-			}
-		}
 		var provider, model, bundleHash, agentOwner string
 		err := tx.QueryRow(ctx, `SELECT provider, model, encode(sha256(bundle), 'hex'), owner_id FROM agents WHERE id = $1 AND ($2 = '' OR owner_id = $2)`,
 			agentID, ownerID).Scan(&provider, &model, &bundleHash, &agentOwner)
@@ -581,9 +536,6 @@ func (s *Service) Create(ctx context.Context, ownerID, agentID, task string, tim
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO runs (id, agent_id, task, time_limit_s, token_budget, manifest) VALUES ($1, $2, $3, $4, $5, $6)`,
 			id, agentID, task, timeLimitS, tokenBudget, manifest)
-		if err == nil && ownerID != "" {
-			_, err = tx.Exec(ctx, `INSERT INTO run_quota (run_id, user_id) VALUES ($1, $2)`, id, ownerID)
-		}
 		return err
 	})
 	if err != nil {
@@ -612,9 +564,9 @@ func (s *Service) Cancel(ctx context.Context, ownerID, id string) error {
 // infra_error in the checks, or after the checks changed.
 func (s *Service) Recheck(ctx context.Context, id string) error {
 	return s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var status string
+		var status, task string
 		var snapshot bool
-		err := tx.QueryRow(ctx, `SELECT status, image IS NOT NULL AND agent_exit IS NOT NULL FROM runs WHERE id = $1 FOR UPDATE`, id).Scan(&status, &snapshot)
+		err := tx.QueryRow(ctx, `SELECT status, task, image IS NOT NULL AND agent_exit IS NOT NULL FROM runs WHERE id = $1 FOR UPDATE`, id).Scan(&status, &task, &snapshot)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpx.NotFound()
 		}
@@ -626,6 +578,9 @@ func (s *Service) Recheck(ctx context.Context, id string) error {
 		}
 		if !snapshot {
 			return httpx.StateConflict("The run's snapshot is gone (or the agent never finished): it can't be checked again")
+		}
+		if tasks.BySlug(task) == nil {
+			return httpx.StateConflict("The run's task is no longer in the catalog: it can't be checked again")
 		}
 		_, err = tx.Exec(ctx, `UPDATE runs SET status = 'queued', recheck = true, rechecks = rechecks + 1, failure_reason = NULL,
 			finished_at = NULL, updated_at = now() WHERE id = $1`, id)

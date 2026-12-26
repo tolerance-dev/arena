@@ -1,6 +1,7 @@
 // Command seed fills a local database with real runs for free (make seed): a few agents built from the demo
 // example, each run on every task through a gateway with ARENA_GATEWAY_FAKE=true, so no LLM key or token is spent.
-// The runs go through the whole pipeline (agent, checks, screenshots), so scores, leaderboards and votes are real.
+// The runs go through the whole pipeline (agent, checks, screenshots), so scores and leaderboards are real; it casts no
+// votes.
 // It works on its own: an in-process worker carries the runs out (with `make dev` running, its worker helps).
 // Running it again only fills in what is missing: an agent with a finished run on a task isn't run there again.
 package main
@@ -121,7 +122,7 @@ func run(log *slog.Logger) error {
 			return err
 		}
 		if id == "" {
-			a, err := agentSvc.Create(ctx, u.ID, false, agents.CreateInput{
+			a, err := agentSvc.Create(ctx, u.ID, agents.CreateInput{
 				Name: s.name, Description: s.description, Provider: "anthropic", APIKey: fakeKey,
 				Bundle: []byte(script(string(demo), s.before, s.after)),
 			})

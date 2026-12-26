@@ -15,7 +15,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ru: 'Рус
 
 export interface Text { en: string; ru: string }
 
-export function isLocale(v: unknown): v is Locale {
+function isLocale(v: unknown): v is Locale {
   return typeof v === 'string' && (LOCALES as readonly string[]).includes(v)
 }
 
@@ -32,7 +32,7 @@ export function pickLocale(saved?: string | null, acceptLanguage?: string | null
 }
 
 // BCP 47 tag for Intl formatting. en-GB keeps day-month order and a 24h clock.
-export function intlLocale(locale: Locale) {
+function intlLocale(locale: Locale) {
   return locale === 'ru' ? 'ru-RU' : 'en-GB'
 }
 

@@ -1,6 +1,7 @@
 // Grafana Alloy (the `alloy` service in compose.yml, profile "logs"): ships the stack's own container logs to
 // Grafana Cloud Loki. Only compose project `tolerance` (api, gateway, web, postgres, caddy): not the sandbox
-// containers (agents, apps; their logs are in the database) and not the other site on this host.
+// containers (agents, apps; their logs are in the database) and not the other sites on this host (mentor.nualimov.dev,
+// craving.work).
 discovery.docker "stack" {
   host = "unix:///var/run/docker.sock"
   filter {

@@ -1,6 +1,8 @@
 package runs
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
 	"strconv"
 	"time"
@@ -42,7 +44,7 @@ func RegisterPublicRoutes(mux *http.ServeMux, s *Service) {
 			v := TaskView{Brief: t.Brief, DataFiles: t.DataNames(), Checks: t.CheckNames()}
 			var err error
 			if v.TaskSummary, err = s.Summary(r.Context(), t); err == nil {
-				v.Recent, err = s.Recent(r.Context(), t.Slug, "", "", 20)
+				v.Recent, err = s.Recent(r.Context(), t.Slug, "", 20)
 			}
 			if err == nil {
 				v.Compare, err = s.Compare(r.Context(), t.Slug)
@@ -79,12 +81,12 @@ func RegisterPublicRoutes(mux *http.ServeMux, s *Service) {
 			limit = 30
 		}
 		q := r.URL.Query()
-		key := "runs\x00" + q.Get("active") + "\x00" + q.Get("task") + "\x00" + q.Get("agent") + "\x00" + q.Get("status") + "\x00" + strconv.Itoa(limit)
+		key := "runs\x00" + q.Get("active") + "\x00" + q.Get("agent") + "\x00" + strconv.Itoa(limit)
 		items, err := memoize(&s.public, key, publicTTL, func() ([]Run, error) {
 			if q.Get("active") == "1" {
 				return s.Active(r.Context())
 			}
-			return s.Recent(r.Context(), q.Get("task"), q.Get("agent"), q.Get("status"), limit)
+			return s.Recent(r.Context(), "", q.Get("agent"), limit)
 		})
 		if err != nil {
 			httpx.WriteError(w, r, err)
@@ -122,18 +124,22 @@ func RegisterPublicRoutes(mux *http.ServeMux, s *Service) {
 		blob("source_zip", "application/zip", `attachment; filename="`+PreviewHost(r.PathValue("id"))+`-source.zip"`)(w, r)
 	})
 
-	// A guest's pair: they see the apps before signing in, and sign in to vote (POST /api/v1/my/votes claims it).
+	// Anonymous voting: visitors don't sign in. A browser is one voter by its voter cookie, set on its first pair;
+	// rate limits by address (main.go) keep a cookie-clearing script from stuffing the ratings.
 	mux.HandleFunc("GET /api/v1/vote", func(w http.ResponseWriter, r *http.Request) {
 		if s.GuestPairAllowed != nil && !s.GuestPairAllowed(r) {
 			httpx.WriteError(w, r, httpx.New(http.StatusTooManyRequests, "rate_limited", "Too many pairs: take a break and come back later"))
 			return
 		}
-		p, err := s.NextPair(r.Context(), "", r.URL.Query().Get("task"))
+		p, err := s.NextPair(r.Context(), s.voter(w, r), r.URL.Query().Get("task"))
 		if err != nil {
 			httpx.WriteError(w, r, err)
 			return
 		}
 		httpx.Respond(w, http.StatusOK, map[string]any{"pair": p})
+	})
+	mux.HandleFunc("POST /api/v1/vote", func(w http.ResponseWriter, r *http.Request) {
+		s.handleVote(w, r, s.voter(w, r))
 	})
 	voteShot := func(column string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -264,40 +270,6 @@ func RegisterOwnerRoutes(mux *http.ServeMux, s *Service) {
 		}
 		httpx.Respond(w, http.StatusCreated, run)
 	})
-	mux.HandleFunc("GET /api/v1/my/vote", func(w http.ResponseWriter, r *http.Request) {
-		p, err := s.NextPair(r.Context(), identity.MustFromContext(r.Context()).UserID, r.URL.Query().Get("task"))
-		if err != nil {
-			httpx.WriteError(w, r, err)
-			return
-		}
-		httpx.Respond(w, http.StatusOK, map[string]any{"pair": p})
-	})
-	mux.HandleFunc("POST /api/v1/my/votes", func(w http.ResponseWriter, r *http.Request) {
-		raw, err := httpx.ReadBody(w, r)
-		if err != nil {
-			httpx.WriteError(w, r, err)
-			return
-		}
-		var in struct {
-			Pair   string `json:"pair"`
-			Winner string `json:"winner"`
-		}
-		if err := httpx.Decode(raw, &in); err != nil {
-			httpx.WriteError(w, r, err)
-			return
-		}
-		userID := identity.MustFromContext(r.Context()).UserID
-		if s.VoteAllowed != nil && !s.VoteAllowed(r, userID) {
-			httpx.WriteError(w, r, httpx.New(http.StatusTooManyRequests, "rate_limited", "Too many votes: take a break and come back later"))
-			return
-		}
-		rev, err := s.Vote(r.Context(), userID, in.Pair, in.Winner)
-		if err != nil {
-			httpx.WriteError(w, r, err)
-			return
-		}
-		httpx.Respond(w, http.StatusCreated, rev)
-	})
 	mux.HandleFunc("POST /api/v1/my/runs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.Cancel(r.Context(), identity.OwnerScope(r.Context()), r.PathValue("id")); err != nil {
 			httpx.WriteError(w, r, err)
@@ -313,4 +285,49 @@ func RegisterOwnerRoutes(mux *http.ServeMux, s *Service) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+}
+
+// voterCookie names an anonymous voter's browser: a random token, sent back on every vote request.
+const voterCookie = "arena_voter"
+
+// voter is the request's voter key (VoterKey), from its cookie; a browser without one gets a new one.
+func (s *Service) voter(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie(voterCookie); err == nil && len(c.Value) >= 32 && len(c.Value) <= 64 {
+		return VoterKey(c.Value)
+	}
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	token := hex.EncodeToString(b[:])
+	http.SetCookie(w, &http.Cookie{Name: voterCookie, Value: token, Path: "/api/v1/vote", HttpOnly: true, Secure: s.SecureCookies,
+		SameSite: http.SameSiteLaxMode, MaxAge: int((365 * 24 * time.Hour).Seconds())})
+	return VoterKey(token)
+}
+
+// handleVote reads {pair, winner} and records voter's vote in that pair.
+func (s *Service) handleVote(w http.ResponseWriter, r *http.Request, voter string) {
+	raw, err := httpx.ReadBody(w, r)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var in struct {
+		Pair   string `json:"pair"`
+		Winner string `json:"winner"`
+	}
+	if err := httpx.Decode(raw, &in); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if s.VoteAllowed != nil && !s.VoteAllowed(r, voter) {
+		httpx.WriteError(w, r, httpx.New(http.StatusTooManyRequests, "rate_limited", "Too many votes: take a break and come back later"))
+		return
+	}
+	rev, err := s.Vote(r.Context(), voter, in.Pair, in.Winner)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.Respond(w, http.StatusCreated, rev)
 }

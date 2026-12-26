@@ -8,8 +8,3 @@ export function safeReturnPath(next: string | null | undefined): string | null {
   if (next === '/login' || next.startsWith('/login?') || next.startsWith('/login/')) return null
   return next
 }
-
-export function loginHref(next: string | null | undefined): string {
-  const p = safeReturnPath(next)
-  return !p || p === '/' ? '/login' : `/login?next=${encodeURIComponent(p)}`
-}

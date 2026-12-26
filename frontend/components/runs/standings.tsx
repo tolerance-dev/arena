@@ -45,12 +45,6 @@ export function rankAgents(all: TaskSummary[]): Standing[] {
   return sorted
 }
 
-// A task score as a tinted tile in its colour: the row reads as a heat strip.
-export function ScoreChip({ score, className }: { score: number; className?: string }) {
-  const tone = score >= 75 ? 'bg-success/12 text-success' : score >= 45 ? 'bg-warning/12 text-warning' : 'bg-destructive/12 text-destructive'
-  return <span className={cn('inline-flex h-8 w-11 items-center justify-center rounded-lg text-body font-semibold tnum', tone, className)}>{score}</span>
-}
-
 // The model in front and the CLI under it, as agent benchmarks show them ("Claude Opus 5.5" over "Claude Code"):
 // a ready agent is named "<CLI> · <model>". An agent without a known model keeps its name.
 export function agentLabel(row: Pick<Standing, 'name' | 'model_name'>): { title: string; sub: string | null } {
@@ -86,4 +80,10 @@ export function CostValue({ cost, provider, className }: { cost: number | null; 
     )
   }
   return <span className={cn('tnum', className)} title={cost != null ? t('По прайсу модели', 'At the model’s list price') : undefined}>{usd(cost)}</span>
+}
+
+// A score in a chip tinted by the same bands as scoreTone (bits.tsx): green from 75, amber from 45.
+export function ScoreChip({ score, className }: { score: number; className?: string }) {
+  const tone = score >= 75 ? 'bg-success/12 text-success' : score >= 45 ? 'bg-warning/12 text-warning' : 'bg-destructive/12 text-destructive'
+  return <span className={cn('inline-flex h-8 w-11 items-center justify-center rounded-lg text-body font-semibold tnum', tone, className)}>{score}</span>
 }

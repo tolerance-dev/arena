@@ -10,10 +10,10 @@ import { errorText } from '@/lib/errors'
 import { duration, usd } from '@/lib/format'
 import { useT } from '@/lib/i18n-client'
 import type { T } from '@/lib/i18n'
-import type { Agent, Run, TaskSummary } from '@/lib/types'
+import { isActive, type Agent, type Run, type TaskSummary } from '@/lib/types'
 import { usePoll } from '@/lib/use-poll'
 import { cn } from '@/lib/utils'
-import { AgentAvatar, exitLabel, isActive, RunShot, Score, StatusPill, TaskTile } from './bits'
+import { AgentAvatar, exitLabel, RunShot, Score, StatusPill, TaskTile } from './bits'
 import { agentElapsed, useNow } from './live-runs'
 
 // What a cell holds: the newest run of that agent at that task, or nothing yet.

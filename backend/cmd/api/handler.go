@@ -32,26 +32,19 @@ type deps struct {
 	providers map[string]identity.Provider
 }
 
-// newHandler is ALL the routing. Reads are public; any signed-in user uploads agents and starts runs on their own
-// agents (/api/v1/my/*); admins (identity.OwnerEmail + ARENA_ADMIN_EMAILS) may manage everyone's and skip the per-user limits.
+// newHandler is ALL the routing. Reads and votes are public; only admins (identity.OwnerEmail + ARENA_ADMIN_EMAILS)
+// upload agents and start runs (/api/v1/my/*) and manage the platform (/api/v1/admin/*).
 func newHandler(cfg config, d deps) http.Handler {
 	owner := http.NewServeMux()
-	identity.RegisterMeRoute(owner, d.users, func(ctx context.Context, userID string) (map[string]any, error) {
+	identity.RegisterMeRoute(owner, d.users, func(ctx context.Context, u identity.User) (map[string]any, error) {
 		admin := identity.MustFromContext(ctx).Role == "admin"
-		subs := false
-		if cfg.subscriptions {
-			u, err := d.users.Get(ctx, userID)
-			if err != nil {
-				return nil, err
-			}
-			subs = identity.IsOwner(u.Email)
-		}
+		subs := cfg.subscriptions && identity.IsOwner(u.Email)
 		return map[string]any{"can_admin": admin, "subscriptions": subs}, nil
 	})
 
 	owner.HandleFunc("DELETE /api/v1/me", func(w http.ResponseWriter, r *http.Request) {
 		// The runs' snapshots go with the worker's hourly collectImages: the api has no docker.sock.
-		if _, err := d.users.DeleteAccount(r.Context(), identity.MustFromContext(r.Context()).UserID); err != nil {
+		if err := d.users.DeleteAccount(r.Context(), identity.MustFromContext(r.Context()).UserID); err != nil {
 			httpx.WriteError(w, r, err)
 			return
 		}
@@ -79,7 +72,9 @@ func newHandler(cfg config, d deps) http.Handler {
 		Providers: d.providers, PublicURL: cfg.publicURL, OAuthRelay: cfg.oauthRelay, DevLogin: cfg.devLogin, Secure: cfg.secureCookies, TrustProxy: cfg.trustProxy,
 	})
 	api.Handle("/api/v1/me", session(owner))
-	api.Handle("/api/v1/my/", session(mine))
+	// Uploading agents and starting runs is the admins' alone: the site is a showcase, visitors only look and vote
+	// (anonymously, /api/v1/vote).
+	api.Handle("/api/v1/my/", session(identity.RequireAdmin(mine)))
 	api.Handle("/api/v1/admin/", session(identity.RequireAdmin(adminMux)))
 	api.Handle("/api/v1/tasks", public)
 	api.Handle("/api/v1/tasks/", public)

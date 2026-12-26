@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Runs ON the server (/opt/tolerance) as `deploy`, called by .github/workflows/deploy.yml after it has synced
-# compose.yml and Caddyfile next to this file and logged docker into ghcr.io.
+# compose.yml, Caddyfile, config.alloy and this file there and logged docker into ghcr.io.
 #
-#   server.sh deploy <sha> [reset|wipe]  pull images at <sha>, migrate, swap api/gateway/web,
+#   server.sh deploy <sha> [reset|wipe]  pull images at <sha>, migrate, swap api/gateway/web/caddy,
 #                                    health-check; on a failed health check the previous tag is started again
-#                                    (migrations are not reverted). Once healthy, a new worker starts and the old
-#                                    one drains in the background (swap_worker). `reset` wipes the database first
-#                                    (only to start over: schema changes are migrations, backend/migrations) and
-#                                    loads people and agents back; `wipe` does the same without bringing anything back.
+#                                    (migrations are not reverted). Once healthy, arena-runtime:1 moves to <sha>, a
+#                                    new worker starts and the old one drains in the background (swap_worker).
+#                                    `reset` wipes the database first (only to start over: schema changes are
+#                                    migrations, backend/migrations) and loads people and agents back; `wipe` does
+#                                    the same without bringing anything back.
 #   server.sh backup [label]         pg_dump into backups/ (keeps the newest 30); cron runs it daily, deploy before
 #                                    every swap (a failed dump stops a reset)
 #                                    and, when BACKUP_REMOTE is set in .env, an encrypted copy off the server
@@ -27,7 +28,7 @@ setenv() {
   if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
 }
 
-# The api starts agent and check containers from this fixed local name.
+# The worker starts agent and check containers from this fixed local name (sandbox.Image).
 runtime_image() { docker tag "$REGISTRY/tolerance-runtime:$1" arena-runtime:1; }
 
 BACKUPS=backups
@@ -187,7 +188,6 @@ cmd_deploy() {
   for img in backend web runtime caddy; do
     docker pull -q "$REGISTRY/tolerance-$img:$tag"
   done
-  runtime_image "$tag"
 
   install_cron
   if ! cmd_backup "pre-${tag:0:7}"; then
@@ -229,10 +229,16 @@ cmd_deploy() {
   echo "--- up"
   # --remove-orphans drops services this file no longer has.
   up_but_worker --remove-orphans
-  docker exec "$(dc ps -q caddy)" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+  # Not fatal: compose may have just recreated caddy (new image), and a failed reload must not stop the deploy before
+  # the health check and its rollback.
+  docker exec "$(dc ps -q caddy)" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile \
+    || echo "WARNING: caddy reload failed (the container may have just been recreated)" >&2
 
   if healthy; then
     [ -n "$prev" ] && [ "$prev" != "$tag" ] && echo "$prev" > .prev-tag
+    # Only the worker uses the runtime, so it moves to the new tag here, with the new worker: a failed migration or
+    # health check leaves the old worker on its own runtime.
+    runtime_image "$tag"
     swap_worker
     echo "--- deployed $tag"
     # Every deploy pulls a ~6 GB runtime image; keep only this tag and the rollback target, or the 30 GB disk fills
@@ -249,7 +255,6 @@ cmd_deploy() {
   if [ -n "$prev" ] && [ "$prev" != "$tag" ]; then
     echo "--- rolling back to $prev" >&2
     setenv TAG "$prev"
-    runtime_image "$prev" || true
     up_but_worker
   fi
   exit 1
@@ -266,5 +271,5 @@ case "${1:-}" in
   offsite-get) cmd_offsite_get "${2:?usage: server.sh offsite-get <name>.dump.enc}" ;;
   restore) shift; cmd_restore "${1:?usage: server.sh restore <dump> [table...]}" "${@:2}" ;;
   status) cmd_status ;;
-  *) echo "usage: server.sh deploy <sha> [reset|wipe] | backup [label] | restore <dump> [table...] | status" >&2; exit 2 ;;
+  *) echo "usage: server.sh deploy <sha> [reset|wipe] | backup [label] | offsite-get <name> | restore <dump> [table...] | status" >&2; exit 2 ;;
 esac

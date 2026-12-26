@@ -17,12 +17,12 @@ import { compact, duration, usd, usedTokens } from '@/lib/format'
 import { useT } from '@/lib/i18n-client'
 import { errorText } from '@/lib/errors'
 import type { T } from '@/lib/i18n'
-import { isVoted, type Check as CheckResult, type Run } from '@/lib/types'
+import { passedCount, isHiddenCheck, isActive, isVoted, type Check as CheckResult, type Run } from '@/lib/types'
 import { providerLabel } from '@/lib/providers'
 import { useMe } from '@/lib/use-me'
 import { usePoll } from '@/lib/use-poll'
 import { cn } from '@/lib/utils'
-import { AgentAvatar, Ago, exitLabel, isActive, phase, queueLine, RatingValue, Scenarios, scoreTone, Stack, StatusPill, taskTitle } from './bits'
+import { AgentAvatar, Ago, exitLabel, phase, queueLine, RatingValue, Scenarios, scoreTone, Stack, StatusPill, taskTitle } from './bits'
 import { TaskGlyph } from './task-glyph'
 import { LiveBuild } from './live-build'
 import { agentElapsed, useNow } from './live-runs'
@@ -64,9 +64,8 @@ export function RunView({ id }: { id: string }) {
             )}
             {keyRejected && (
               <p role="alert" className="rounded-xl border-2 border-destructive/20 bg-destructive/5 px-4 py-3 text-body text-destructive">
-                {t('Провайдер отклонил ключ агента (неверный ключ, у ключа нет доступа к API или кончились деньги на счёте), поэтому агент не получил ни одного ответа модели. Причина есть в логе агента. Прогон не оценивался и не засчитан в лимит. Если агент ваш, замените ключ на странице',
-                  'The provider rejected the agent’s key (a wrong key, a key without API access, or no money left on the account), so the agent got no model responses at all. The reason is in the agent log. The run wasn’t scored and doesn’t count toward the limit. If the agent is yours, replace the key on the')}{' '}
-                <Link href="/my" className="font-semibold underline underline-offset-2">{t('«Мои агенты»', '“My agents” page')}</Link>{t(' и запустите снова.', ' and run it again.')}
+                {t('Провайдер отклонил ключ агента (неверный ключ, у ключа нет доступа к API или кончились деньги на счёте), поэтому агент не получил ни одного ответа модели. Причина есть в логе агента. Прогон не оценивался и в рейтинг не идёт.',
+                  'The provider rejected the agent’s key (a wrong key, a key without API access, or no money left on the account), so the agent got no model responses at all. The reason is in the agent log. The run wasn’t scored and isn’t ranked.')}
               </p>
             )}
             <div className="xl:hidden"><Verdict run={run} /></div>
@@ -157,7 +156,7 @@ function Preview({ run }: { run: Run }) {
   return (
     <section aria-label={t('Что построил агент', 'What the agent built')}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Segmented label={t('Устройство', 'Device')} value={device} onChange={setDevice} options={[
             { value: 'desktop', label: <span className="inline-flex items-center gap-1.5"><Monitor className="size-3.5" />{t('Компьютер', 'Desktop')}</span> },
             { value: 'mobile', label: <span className="inline-flex items-center gap-1.5"><Smartphone className="size-3.5" />{t('Телефон (390px)', 'Phone (390px)')}</span> },
@@ -165,7 +164,7 @@ function Preview({ run }: { run: Run }) {
           <span className="text-ui text-faint">{live ? t('Живое превью', 'Live preview') : t('Скриншоты', 'Screenshots')}</span>
         </div>
         {live && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => void frame.current?.requestFullscreen?.()}>
               <Maximize2 /> {t('На весь экран', 'Full screen')}
             </Button>
@@ -201,7 +200,7 @@ function Preview({ run }: { run: Run }) {
 function Verdict({ run }: { run: Run }) {
   const t = useT()
   const done = run.status === 'done'
-  const passed = run.checks.filter((c) => c.passed).length
+  const passed = passedCount(run.checks)
   const failed = run.checks.length - passed
   if (isVoted(run.task_kind)) return <VoteVerdict run={run} />
   return (
@@ -370,7 +369,7 @@ function groupChecks(checks: CheckResult[], t: T): CheckGroup[] {
   const groups = new Map<string, CheckGroup>()
   const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
   checks.forEach((check, i) => {
-    const hidden = /^hidden check \d+$/.test(check.name)
+    const hidden = isHiddenCheck(check)
     const m = hidden ? null : /^([^:]{1,40}):\s*(.+)$/.exec(check.name)
     const key = hidden ? '~hidden' : m ? m[1].toLowerCase() : '~app'
     let g = groups.get(key)
@@ -391,7 +390,7 @@ const cascade = /^needs \w+, which an earlier check didn't get$/
 function Checks({ run }: { run: Run }) {
   const t = useT()
   const groups = groupChecks(run.checks, t)
-  const passed = run.checks.filter((c) => c.passed).length
+  const passed = passedCount(run.checks)
   const skipped = run.checks.filter((c) => !c.passed && cascade.test(c.detail ?? '')).length
   const voted = isVoted(run.task_kind)
   return (

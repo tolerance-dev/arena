@@ -17,23 +17,20 @@ import (
 
 type contender struct{ agent, run, shot string }
 
-// Pairs carry nothing that names a run or an agent, each alias serves its own side's shot, only the voter votes with
-// their pair, and a vote for side "a" counts for the agent behind alias a, whatever order the pair is stored in.
+// Pairs carry nothing that names a run or an agent, each alias serves its own side's shot, a pair takes one vote, and a
+// vote for side "a" counts for the agent behind alias a, whatever order the pair is stored in.
 func TestVoteBlind(t *testing.T) {
 	pool := dbtest.New(t)
 	f := fixture{t, pool}
 	s := NewService(pool, "http://{id}.preview.test", 1)
 	ctx := context.Background()
 
-	voter := f.user("voter", 48*time.Hour)
-	other := f.user("other", 48*time.Hour)
+	voter, other := VoterKey(strings.Repeat("v", 48)), VoterKey(strings.Repeat("o", 48))
 	var all []contender
 	for _, name := range []string{"red", "green", "blue"} {
 		ag := f.agent(f.user("owner-"+name, 48*time.Hour), "agent-"+name)
 		all = append(all, contender{ag, f.done(ag, "marketplace", 50, "shot-"+name), "shot-" + name})
 	}
-	own := f.agent(voter, "agent-own")
-	ownRun := f.done(own, "marketplace", 90, "shot-own")
 	byShot := map[string]contender{}
 	for _, c := range all {
 		byShot[c.shot] = c
@@ -51,7 +48,7 @@ func TestVoteBlind(t *testing.T) {
 			t.Errorf("left = %d, want %d", p.Left, left)
 		}
 		body, _ := json.Marshal(p)
-		for _, c := range append(all, contender{own, ownRun, ""}) {
+		for _, c := range all {
 			for _, secret := range []string{c.run, PreviewHost(c.run), c.agent, "agent-", "owner-"} {
 				if strings.Contains(string(body), secret) {
 					t.Fatalf("pair leaks %q: %s", secret, body)
@@ -67,14 +64,11 @@ func TestVoteBlind(t *testing.T) {
 			}
 			c, ok := byShot[string(shot)]
 			if !ok {
-				t.Fatalf("alias %s serves %q: the voter's own agent or an unknown run", alias, shot)
+				t.Fatalf("alias %s serves %q: an unknown run", alias, shot)
 			}
 			return c
 		}
 		a, b := side(p.A.Alias), side(p.B.Alias)
-		if _, err := s.Vote(ctx, other, p.ID, "b"); !isStatus(err, http.StatusConflict) {
-			t.Fatalf("another user voted with the voter's pair: %v", err)
-		}
 
 		before, err := s.Ratings(ctx, "marketplace")
 		if err != nil {
@@ -94,7 +88,7 @@ func TestVoteBlind(t *testing.T) {
 		if after[a.agent].Wins != before[a.agent].Wins+1 || after[b.agent].Losses != before[b.agent].Losses+1 {
 			t.Fatalf("a vote for side a did not count for the agent shown as a")
 		}
-		if _, err := s.Vote(ctx, voter, p.ID, "a"); !isStatus(err, http.StatusConflict) {
+		if _, err := s.Vote(ctx, other, p.ID, "a"); !isStatus(err, http.StatusConflict) {
 			t.Fatalf("voted twice with one pair: %v", err)
 		}
 	}
@@ -103,40 +97,54 @@ func TestVoteBlind(t *testing.T) {
 	}
 }
 
-// A guest's pair is voted on by whoever signs in with it, once, and never on their own agent.
-func TestVoteGuestPair(t *testing.T) {
+// Voters are keyed by a hash of their cookie, and each votes once per pair of apps, also through a fresh pair of the
+// same two.
+func TestVoteOncePerVoter(t *testing.T) {
 	pool := dbtest.New(t)
 	f := fixture{t, pool}
 	s := NewService(pool, "", 1)
 	ctx := context.Background()
 
 	owner := f.user("owner", 48*time.Hour)
-	f.done(f.agent(owner, "x"), "marketplace", 50, "x")
-	f.done(f.agent(owner, "y"), "marketplace", 50, "y")
-	voter := f.user("voter", 48*time.Hour)
+	x, y := f.agent(owner, "x"), f.agent(owner, "y")
+	f.done(x, "marketplace", 50, "x")
+	f.done(y, "marketplace", 50, "y")
+	alice, bob := VoterKey(strings.Repeat("a", 48)), VoterKey(strings.Repeat("b", 48))
+	if alice == bob || strings.Contains(alice, "aaaa") {
+		t.Fatalf("voter keys %q %q: want distinct and hashed", alice, bob)
+	}
 
-	guest := func() *Pair {
+	pair := func(v string) *Pair {
 		t.Helper()
-		p, err := s.NextPair(ctx, "", "marketplace")
+		p, err := s.NextPair(ctx, v, "marketplace")
 		if err != nil || p == nil {
-			t.Fatalf("guest pair: %+v, %v", p, err)
+			t.Fatalf("pair for %s: %+v, %v", v, p, err)
 		}
 		return p
 	}
-	if _, err := s.Vote(ctx, owner, guest().ID, "a"); err == nil {
-		t.Fatal("the owner voted on their own agents through a guest pair")
-	}
-	p := guest()
-	if _, err := s.Vote(ctx, voter, p.ID, "tie"); err != nil {
+	if _, err := s.Vote(ctx, alice, pair(alice).ID, "a"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Vote(ctx, voter, guest().ID, "a"); !isStatus(err, http.StatusConflict) {
-		t.Fatalf("voted twice on one pair through a second guest pair: %v", err)
+	if p, err := s.NextPair(ctx, alice, "marketplace"); err != nil || p != nil {
+		t.Fatalf("a pair after alice voted on the only one: %+v, %v", p, err)
+	}
+	if _, err := s.Vote(ctx, alice, pair(bob).ID, "b"); !isStatus(err, http.StatusConflict) {
+		t.Fatalf("alice voted twice on one pair through another pair: %v", err)
+	}
+	if _, err := s.Vote(ctx, bob, pair(bob).ID, "a"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Ratings(ctx, "marketplace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r[x].Votes != 2 || r[y].Votes != 2 {
+		t.Fatalf("ratings %+v: want both votes counted", r)
 	}
 }
 
-// Votes of blocked accounts never count, of accounts under a day old not yet, and a settled account's first-day votes
-// do: two counted wins of x over y.
+// Of the signed-in votes from before voting went anonymous, those of blocked accounts never count, of accounts under a
+// day old not yet, and a settled account's first-day votes do; anonymous ones count at once: three wins of x over y.
 func TestRatings(t *testing.T) {
 	pool := dbtest.New(t)
 	f := fixture{t, pool}
@@ -151,7 +159,7 @@ func TestRatings(t *testing.T) {
 		a, b, winX, winY = ry, rx, "b", "a"
 	}
 	vote := func(user, winner string) {
-		f.exec(`INSERT INTO pair_votes (user_id, task, run_a, run_b, winner) VALUES ($1, 'marketplace', $2, $3, $4)`, user, a, b, winner)
+		f.exec(`INSERT INTO pair_votes (user_id, voter, task, run_a, run_b, winner) VALUES ($1, 'u:' || $1, 'marketplace', $2, $3, $4)`, user, a, b, winner)
 	}
 	vote(f.user("fresh", time.Hour), winY)
 	blocked := f.user("blocked", 48*time.Hour)
@@ -160,18 +168,20 @@ func TestRatings(t *testing.T) {
 	vote(f.user("judge", 48*time.Hour), winX)
 	// Cast in the account's first hour, two days ago: the account is a day old now, so it counts (and counts first).
 	settled := f.user("settled", 48*time.Hour)
-	f.exec(`INSERT INTO pair_votes (user_id, task, run_a, run_b, winner, created_at) VALUES ($1, 'marketplace', $2, $3, $4, now() - interval '47 hours')`,
+	f.exec(`INSERT INTO pair_votes (user_id, voter, task, run_a, run_b, winner, created_at) VALUES ($1, 'u:' || $1, 'marketplace', $2, $3, $4, now() - interval '47 hours')`,
 		settled, a, b, winX)
+	// An anonymous vote counts at once: no account to be blocked or too young.
+	f.exec(`INSERT INTO pair_votes (voter, task, run_a, run_b, winner) VALUES ('c:anon', 'marketplace', $1, $2, $3)`, a, b, winX)
 
 	r, err := s.Ratings(ctx, "marketplace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r[x]; got.Votes != 2 || got.Wins != 2 || got.Elo <= 1000 || !got.Provisional {
-		t.Errorf("winner: %+v, want two counted wins, above 1000, provisional", got)
+	if got := r[x]; got.Votes != 3 || got.Wins != 3 || got.Elo <= 1000 || !got.Provisional {
+		t.Errorf("winner: %+v, want three counted wins, above 1000, provisional", got)
 	}
-	if got := r[y]; got.Votes != 2 || got.Losses != 2 || got.Elo != 2000-r[x].Elo {
-		t.Errorf("loser: %+v, want two counted losses, as far below 1000 as the winner is above", got)
+	if got := r[y]; got.Votes != 3 || got.Losses != 3 || got.Elo != 2000-r[x].Elo {
+		t.Errorf("loser: %+v, want three counted losses, as far below 1000 as the winner is above", got)
 	}
 }
 

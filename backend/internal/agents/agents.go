@@ -20,7 +20,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"tolerance/internal/admin"
 	"tolerance/internal/platform/db"
 	"tolerance/internal/platform/httpx"
 	"tolerance/internal/platform/idgen"
@@ -32,8 +31,8 @@ import (
 const (
 	MaxBundleBytes = 20 << 20
 	maxFiles       = 2000
-	// maxAgentsPerUser caps the agents one non-admin user keeps.
-	maxAgentsPerUser = 10
+	// maxBatch caps the agents one upload creates (their keys are checked in parallel).
+	maxBatch = 10
 )
 
 type Service struct {
@@ -119,7 +118,7 @@ func (s *Service) sealKey(provider, key string, subscriptionOK bool) (sealed []b
 		}
 		b, _ := json.Marshal(map[string]string{"access_token": auth.Tokens.AccessToken, "account_id": auth.Tokens.AccountID})
 		key = string(b)
-		hint = "…" + auth.Tokens.AccessToken[len(auth.Tokens.AccessToken)-4:]
+		hint = "…" + auth.Tokens.AccessToken[max(0, len(auth.Tokens.AccessToken)-4):]
 	} else {
 		if len(key) < 20 || strings.ContainsAny(key, " \n\t") {
 			return nil, "", httpx.New(http.StatusBadRequest, "key_malformed", "That doesn't look like an API key")
@@ -201,9 +200,9 @@ type CreateInput struct {
 	Bundle                              []byte
 }
 
-// Create stores a new agent of ownerID; limited is false for admins (no cap on the number of agents).
-func (s *Service) Create(ctx context.Context, ownerID string, limited bool, in CreateInput) (Agent, error) {
-	items, err := s.CreateMany(ctx, ownerID, limited, []CreateInput{in})
+// Create stores a new agent of ownerID.
+func (s *Service) Create(ctx context.Context, ownerID string, in CreateInput) (Agent, error) {
+	items, err := s.CreateMany(ctx, ownerID, []CreateInput{in})
 	if err != nil {
 		var p *httpx.Problem
 		if errors.As(err, &p) && len(p.Fields) == 1 {
@@ -218,8 +217,8 @@ func (s *Service) Create(ctx context.Context, ownerID string, limited bool, in C
 // CreateMany stores several agents of ownerID all or nothing: every key is checked with its provider first (each
 // distinct key once, in parallel), and if any is refused none is created. A refused key answers 400 keys_rejected
 // with a field per provider, path = provider and code = why (key_rejected, key_blocked, key_malformed, ...).
-func (s *Service) CreateMany(ctx context.Context, ownerID string, limited bool, ins []CreateInput) ([]Agent, error) {
-	if len(ins) == 0 || len(ins) > maxAgentsPerUser {
+func (s *Service) CreateMany(ctx context.Context, ownerID string, ins []CreateInput) ([]Agent, error) {
+	if len(ins) == 0 || len(ins) > maxBatch {
 		return nil, invalid("Send 1–10 agents")
 	}
 	rows := make([]newAgent, len(ins))
@@ -287,18 +286,6 @@ func (s *Service) CreateMany(ctx context.Context, ownerID string, limited bool, 
 	}
 	ids := make([]string, len(rows))
 	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		if limited {
-			if err := admin.CanCreate(ctx, tx, ownerID); err != nil {
-				return err
-			}
-			var n int
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM agents WHERE owner_id = $1`, ownerID).Scan(&n); err != nil {
-				return err
-			}
-			if n+len(rows) > maxAgentsPerUser {
-				return httpx.New(http.StatusTooManyRequests, "too_many_agents", "That would be more than 10 agents: delete some first")
-			}
-		}
 		// Again under the transaction: one created meanwhile (a double click) doesn't slip through.
 		if err := duplicates(ctx, tx, ownerID, rows); err != nil {
 			return err
@@ -541,7 +528,9 @@ func (s *Service) UpdateKey(ctx context.Context, ownerID, id, provider, key stri
 	return s.Get(ctx, id, true)
 }
 
-// Delete removes the agent with all its runs. ownerID "" (an admin) may delete any agent.
+// Delete removes the agent with all its runs. Its open runs stop once the worker finds the rows gone (the container is
+// stopped and nothing is checked); their snapshots go with the worker's hourly collectImages. ownerID "" (an admin)
+// may delete any agent.
 func (s *Service) Delete(ctx context.Context, ownerID, id string) error {
 	return s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `DELETE FROM agents WHERE id = $1 AND ($2 = '' OR owner_id = $2)`, id, ownerID)

@@ -11,9 +11,9 @@ import { errorText } from '@/lib/errors'
 import { compact, duration, usd, usedTokens } from '@/lib/format'
 import type { T } from '@/lib/i18n'
 import { useT } from '@/lib/i18n-client'
-import type { Run } from '@/lib/types'
+import { isActive, type Run } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { AgentAvatar, Ago, exitLabel, isActive, phase, queueLine, StatusPill, taskTitle } from './bits'
+import { AgentAvatar, Ago, exitLabel, phase, queueLine, StatusPill, taskTitle } from './bits'
 import { TaskGlyph } from './task-glyph'
 
 // Ticks every second, so running timers move.

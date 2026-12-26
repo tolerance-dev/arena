@@ -16,7 +16,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
         <button key={o.value} type="button" aria-pressed={o.value === value} title={o.title} lang={o.lang}
           onClick={() => o.value !== value && onChange(o.value)}
           className={cn('h-6 rounded-[5px] px-2 transition-colors duration-[120ms]',
-            o.value === value ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.08)]' : 'text-muted-foreground hover:text-foreground')}>
+            o.value === value ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
           {o.label}
         </button>
       ))}

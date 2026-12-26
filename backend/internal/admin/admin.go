@@ -1,5 +1,5 @@
 // Package admin is the platform owner's control panel: where the tokens go, who spends them, and the switches that
-// stop it (pause the queue, close runs to non-admins, block a user, cancel everything).
+// stop it (pause the queue, block a user, cancel everything).
 package admin
 
 import (
@@ -18,17 +18,12 @@ import (
 // Settings are the platform switches (the one row of the settings table).
 type Settings struct {
 	RunsPaused bool `json:"runs_paused"` // the worker takes no queued runs
-	UserRuns   bool `json:"user_runs"`   // non-admins may upload agents and start runs
-	// DailyRuns is how many runs a non-admin may start in 24 hours; UserQueueCap how many non-admins' runs may wait
-	// in the queue at once before new ones are refused (0 = no cap).
-	DailyRuns    int `json:"daily_runs_per_user"`
-	UserQueueCap int `json:"user_queue_cap"`
 }
 
-const settingsColumns = `runs_paused, user_runs, daily_runs_per_user, user_queue_cap`
+const settingsColumns = `runs_paused`
 
 func (s *Settings) dest() []any {
-	return []any{&s.RunsPaused, &s.UserRuns, &s.DailyRuns, &s.UserQueueCap}
+	return []any{&s.RunsPaused}
 }
 
 // Load reads the switches inside tx.
@@ -36,28 +31,9 @@ func Load(ctx context.Context, tx pgx.Tx) (Settings, error) {
 	var s Settings
 	err := tx.QueryRow(ctx, `SELECT `+settingsColumns+` FROM settings`).Scan(s.dest()...)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Settings{UserRuns: true, DailyRuns: 3, UserQueueCap: 20}, nil
+		return Settings{}, nil
 	}
 	return s, err
-}
-
-// CanCreate refuses a non-admin's upload or run while the admin has closed them, or blocked the user.
-func CanCreate(ctx context.Context, tx pgx.Tx, userID string) error {
-	s, err := Load(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if !s.UserRuns {
-		return httpx.New(http.StatusForbidden, "runs_closed", "New agents and runs are paused for now: try again later")
-	}
-	var blocked bool
-	if err := tx.QueryRow(ctx, `SELECT blocked FROM users WHERE id = $1`, userID).Scan(&blocked); err != nil {
-		return err
-	}
-	if blocked {
-		return httpx.New(http.StatusForbidden, "blocked", "Your account can't upload agents or start runs")
-	}
-	return nil
 }
 
 type Service struct{ pool *db.Pool }
@@ -250,21 +226,14 @@ func priceUsers(ctx context.Context, tx pgx.Tx, users []User) error {
 
 // SettingsPatch changes only the switches it names.
 type SettingsPatch struct {
-	RunsPaused   *bool `json:"runs_paused"`
-	UserRuns     *bool `json:"user_runs"`
-	DailyRuns    *int  `json:"daily_runs_per_user"`
-	UserQueueCap *int  `json:"user_queue_cap"`
+	RunsPaused *bool `json:"runs_paused"`
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, p SettingsPatch) (Settings, error) {
 	var out Settings
-	if (p.DailyRuns != nil && (*p.DailyRuns < 0 || *p.DailyRuns > 1000)) || (p.UserQueueCap != nil && (*p.UserQueueCap < 0 || *p.UserQueueCap > 10000)) {
-		return out, httpx.New(http.StatusBadRequest, "invalid_settings", "Limits must be between 0 and 1000 runs a day, 0 and 10000 queued")
-	}
 	err := s.pool.Tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `UPDATE settings SET runs_paused = coalesce($1, runs_paused), user_runs = coalesce($2, user_runs),
-				daily_runs_per_user = coalesce($3, daily_runs_per_user), user_queue_cap = coalesce($4, user_queue_cap), updated_at = now()
-			RETURNING `+settingsColumns, p.RunsPaused, p.UserRuns, p.DailyRuns, p.UserQueueCap).Scan(out.dest()...)
+		return tx.QueryRow(ctx, `UPDATE settings SET runs_paused = coalesce($1, runs_paused), updated_at = now()
+			RETURNING `+settingsColumns, p.RunsPaused).Scan(out.dest()...)
 	})
 	return out, err
 }
