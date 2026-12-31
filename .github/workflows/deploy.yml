@@ -116,6 +116,10 @@ jobs:
         # the old content.
         run: rsync -c --inplace deploy/compose.yml deploy/Caddyfile deploy/config.alloy deploy/server.sh prod:/opt/tolerance/
 
+      # The exhibition's duck sites run from these files (compose.yml), readable for the containers' node user.
+      - name: ship the duck sites
+        run: rsync -rcp --delete --chmod=D755,F644 deploy/duck/ prod:/opt/tolerance/duck/
+
       # The packages may be private; this job's token lets the server pull them (it expires with the job).
       - name: registry login on the server
         env:

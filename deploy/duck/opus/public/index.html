@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Утиная почта</title>
+  <meta name="description" content="Отправьте незнакомцам три новогодних пожелания и получите одно в ответ. За пять писем откроется рецепт утки в духовке.">
+  <meta name="theme-color" content="#17564a">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body data-count="0">
+  <main>
+    <div class="kitchen">
+      <header class="intro">
+        <p class="brand">Утиная почта</p>
+        <h1>Пока вы пишете письма, утка печётся</h1>
+        <p class="lede">Отправьте <strong>3 новогодних пожелания</strong> незнакомым людям, и одно придёт вам от другого человека. Допишете до <strong>5</strong> и получите рецепт утки из этой духовки.</p>
+      </header>
+
+      <div class="stove">
+        <svg viewBox="0 0 420 510" role="img" aria-labelledby="stove-title">
+          <title id="stove-title">Духовка с уткой: с каждым письмом утка становится румянее</title>
+          <defs>
+            <radialGradient id="glow" cx=".5" cy=".95" r=".85">
+              <stop offset="0" stop-color="#ffb23f"/>
+              <stop offset=".55" stop-color="#e0591d" stop-opacity=".75"/>
+              <stop offset="1" stop-color="#7a1f12" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <ellipse class="shadow" cx="210" cy="497" rx="200" ry="10"/>
+          <path class="iron" d="M40 476h34v20H40zM346 476h34v20h-34z"/>
+          <rect class="enamel" x="12" y="34" width="396" height="450" rx="18"/>
+          <rect class="iron" x="4" y="24" width="412" height="18" rx="9"/>
+          <path class="seam" d="M12 118h396M12 424h396"/>
+
+          <g class="knobs">
+            <g transform="translate(62 80)"><circle r="19"/><path d="M0-15V-4"/></g>
+            <g transform="translate(116 80)"><circle r="19"/><path d="M0-15V-4"/></g>
+            <g transform="translate(358 80)"><circle r="19"/><path class="pointer" d="M0-15V-4"/></g>
+          </g>
+          <rect class="display" x="172" y="59" width="122" height="42" rx="8"/>
+          <text class="temp" x="233" y="88" text-anchor="middle" id="temp">20 °C</text>
+
+          <rect class="cavity" x="46" y="142" width="328" height="262" rx="10"/>
+          <rect class="fire" x="46" y="142" width="328" height="262" rx="10" fill="url(#glow)"/>
+          <path class="rack" d="M46 206h328M46 374h328"/>
+
+          <g class="steam">
+            <path d="M160 214c-10-12 10-20 0-34"/>
+            <path d="M206 206c-10-12 10-20 0-34"/>
+            <path d="M252 214c-10-12 10-20 0-34"/>
+          </g>
+
+          <g class="duck">
+            <path class="bone" d="M296 276l34-27"/>
+            <path class="frill" d="M313 247l20-16c6-4 13-2 15 4 7 1 9 9 4 14l-21 17z"/>
+            <path class="skin" d="M92 332c-6-14 0-28 16-34 12-44 54-72 104-70 54 2 92 34 94 78 1 18-4 34-14 42H118c-14 0-22-6-26-16z"/>
+            <path class="crisp" d="M92 332c30 8 150 10 210-6-2 10-6 17-10 22H118c-14 0-22-6-26-16z"/>
+            <path class="skin line" d="M206 318c-6-30 18-54 50-54 18 0 30 4 40 10l12 16c-8 14-20 40-52 46-26 4-46-2-50-18z"/>
+            <path class="skin line" d="M134 306c4-24 26-34 48-26 12 4 14 16 4 22-14 8-22 20-38 20-10 0-16-6-14-16z"/>
+            <path class="shine" d="M136 270c14-18 36-28 62-28M228 284c8-8 18-10 28-10"/>
+          </g>
+          <g class="fruit">
+            <circle cx="92" cy="342" r="17"/><circle cx="318" cy="344" r="16"/><circle cx="346" cy="348" r="12"/>
+            <path class="leaf" d="M92 326c4-10 14-12 20-9-3 8-11 12-20 9zM318 329c3-9 12-11 18-8-3 7-10 11-18 8z"/>
+          </g>
+          <path class="tray" d="M66 348h288l-12 22a8 8 0 0 1-7 4H85a8 8 0 0 1-7-4z"/>
+
+          <g class="door">
+            <path class="enamel" fill-rule="evenodd" d="M44 128h332a12 12 0 0 1 12 12v264a12 12 0 0 1-12 12H44a12 12 0 0 1-12-12V140a12 12 0 0 1 12-12zM74 176a10 10 0 0 0-10 10v196a10 10 0 0 0 10 10h272a10 10 0 0 0 10-10V186a10 10 0 0 0-10-10z"/>
+            <rect class="glass" x="64" y="176" width="292" height="216" rx="10"/>
+            <path class="glare" d="M92 176h44L74 300v-90z"/>
+            <rect class="handle" x="84" y="144" width="252" height="13" rx="6.5"/>
+          </g>
+
+          <path class="towel" d="M296 148h44v64l-7-5-8 5-7-5-8 5-7-5-7 5z"/>
+          <path class="towel-stripe" d="M296 186h44M296 194h44"/>
+        </svg>
+      </div>
+
+      <div class="desk">
+        <ol class="garland" id="garland" aria-label="Отправленные письма">
+          <li><i></i></li>
+          <li><i></i></li>
+          <li><i></i><span>письмо вам</span></li>
+          <li><i></i></li>
+          <li><i></i><span>рецепт утки</span></li>
+        </ol>
+        <p class="status" id="status" role="status">Загружаем почту…</p>
+
+        <section class="arrived" id="arrived" hidden aria-labelledby="arrived-title">
+          <h2 id="arrived-title" tabindex="-1">Вам письмо</h2>
+          <button class="envelope" id="envelope" type="button" hidden>
+            <span class="flap"></span>
+            <span class="open-label">Открыть письмо</span>
+          </button>
+          <article class="postcard" id="postcard" hidden>
+            <p class="hand" id="wish-text"></p>
+            <p class="hand sign" id="wish-sign"></p>
+          </article>
+          <p class="note" id="house-note" hidden>Другие люди сюда ещё не писали, поэтому первое письмо от самого сайта. Как только появится письмо от человека, оно придёт на эту страницу.</p>
+        </section>
+
+        <form class="letter" id="form" hidden novalidate>
+          <label for="text" id="text-label">Письмо 1 из 5</label>
+          <textarea class="hand" id="text" name="text" rows="4" maxlength="400" aria-describedby="error" autocomplete="off"></textarea>
+          <div class="letter-foot">
+            <label class="sign-field" for="sign">Подпись <span>(по желанию)</span>
+              <input class="hand" id="sign" name="sign" maxlength="40" autocomplete="off" placeholder="Лена из Казани">
+            </label>
+            <button class="send" id="send" type="submit">Отправить письмо</button>
+          </div>
+          <p class="error" id="error" role="alert"></p>
+        </form>
+
+        <section class="sent" id="sent" hidden aria-labelledby="sent-title">
+          <h2 id="sent-title">Ваши письма</h2>
+          <ul id="sent-list"></ul>
+        </section>
+      </div>
+    </div>
+
+    <section class="recipe" id="recipe" hidden aria-labelledby="recipe-title">
+      <div class="recipe-head">
+        <h2 id="recipe-title" tabindex="-1"></h2>
+        <dl id="recipe-facts"></dl>
+      </div>
+      <div class="recipe-body">
+        <div class="ingredients" id="recipe-ingredients"></div>
+        <ol class="steps" id="recipe-steps"></ol>
+      </div>
+      <p class="tip" id="recipe-tip"></p>
+      <button class="print" id="print" type="button">Распечатать рецепт</button>
+    </section>
+  </main>
+  <noscript>Чтобы отправлять письма, включите JavaScript.</noscript>
+</body>
+</html>

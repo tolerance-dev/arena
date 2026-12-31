@@ -89,6 +89,20 @@ www.{$ARENA_DOMAIN} {
 	redir https://{$ARENA_DOMAIN}{uri} permanent
 }
 
+# A duck site of the New Year exhibition (duck/, compose.yml): each letter first asks the api whether this address may
+# send more.
+(duck) {
+	request_body {
+		max_size 16KB
+	}
+	@letter method POST
+	forward_auth @letter api:8080 {
+		uri /api/v1/exhibit/letter
+		header_up X-Real-IP {client_ip}
+	}
+	reverse_proxy {args[0]}
+}
+
 # Live previews: p-<run>.{$ARENA_DOMAIN} → the gateway, which starts the run's app from its snapshot on demand.
 # This is agent-written code, so each preview is its own origin and the api refuses writes from other origins.
 # The wildcard record in Bunny DNS points them here (or at the relay); one wildcard certificate covers them all.
@@ -101,7 +115,17 @@ www.{$ARENA_DOMAIN} {
 		X-Content-Type-Options "nosniff"
 		-Server
 	}
-	reverse_proxy gateway:8091
+	@duck_opus host duck-opus.{$ARENA_DOMAIN}
+	handle @duck_opus {
+		import duck duck-opus:3000
+	}
+	@duck_sol host duck-sol.{$ARENA_DOMAIN}
+	handle @duck_sol {
+		import duck duck-sol:3000
+	}
+	handle {
+		reverse_proxy gateway:8091
+	}
 }
 
 # mentor.nualimov.dev: its own stack runs

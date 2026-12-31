@@ -76,6 +76,16 @@ func RegisterPublicRoutes(mux *http.ServeMux, s *Service) {
 			httpx.Respond(w, http.StatusOK, map[string]any{"likes": n, "liked": on})
 		}
 	}
+	// Caddy asks this before it passes a letter to a duck site (deploy/duck): the sites themselves limit nothing. They
+	// show the visitor the "error" of a refusal, hence not httpx's shape.
+	mux.HandleFunc("GET /api/v1/exhibit/letter", func(w http.ResponseWriter, r *http.Request) {
+		if s.LetterAllowed != nil && !s.LetterAllowed(r) {
+			w.Header().Set("Retry-After", "600")
+			httpx.Respond(w, http.StatusTooManyRequests, map[string]string{"error": "С вашего адреса сейчас слишком много писем. Попробуйте позже."})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("PUT /api/v1/exhibit/works/{id}/like", like(true))
 	mux.HandleFunc("DELETE /api/v1/exhibit/works/{id}/like", like(false))
 }

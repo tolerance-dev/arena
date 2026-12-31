@@ -13,6 +13,27 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
+# A duck site: model-written code open to strangers, so it gets its own files read-only, a volume for the letters and a
+# network with nothing but Caddy on it. The volume sits on /home/node, which the image gives to the node user.
+x-duck: &duck
+  image: node:24-alpine
+  user: node
+  working_dir: /app
+  command: ["node", "server.js"]
+  init: true
+  restart: unless-stopped
+  logging: *logging
+  environment:
+    PORT: "3000"
+    DATA_DIR: /home/node/data
+  networks: [duck]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 64
+
 x-image: &backend ghcr.io/tolerance-dev/tolerance-backend:${TAG:?}
 
 services:
@@ -192,11 +213,30 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - arena-caddy-data:/data
+    networks: [default, duck]
     depends_on:
       - web
       - gateway
+
+  # The exhibition's two duck sites (duck/): duck-opus and duck-sol.${ARENA_DOMAIN} through Caddy.
+  duck-opus:
+    <<: *duck
+    volumes:
+      - ./duck/opus:/app:ro
+      - duck-opus-data:/home/node
+  duck-sol:
+    <<: *duck
+    volumes:
+      - ./duck/sol:/app:ro
+      - duck-sol-data:/home/node
+
+networks:
+  duck:
+    internal: true
 
 volumes:
   arena-postgres-data:
   arena-caddy-data:
   alloy-data:
+  duck-opus-data:
+  duck-sol-data:
