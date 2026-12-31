@@ -322,6 +322,127 @@
   outline-color: currentColor;
 }
 
+/* The exhibition's new design on /v2 (components/exhibit/v2), next to the one on / until one of them is dropped. It
+   recolours the --ny-* tokens for itself; the same in either system theme. */
+@theme inline {
+  --color-ny-gold: var(--ny-gold);
+}
+
+.ny2 {
+  --ny-gold: #ffda68;
+  --ny-paper: #f7f8ff;
+  --ny-ink: #10143a;
+  --ny-red: #dd2248;
+  color-scheme: light;
+  color: var(--ny-ink);
+  background: var(--ny-paper);
+}
+.ny2 :focus-visible { outline-color: currentColor; }
+html:has(.ny2 dialog[open]) { overflow: hidden; }
+.ny2-display {
+  font-family: var(--font-ny-display), var(--font-sans);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+}
+.ny-label {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.ny-hero { background: #02022e; }
+.ny-scene {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: -2;
+  width: min(100%, 1820px);
+  max-width: none;
+  transform: translateX(-50%);
+  mask-image: linear-gradient(transparent, black 9%);
+}
+.ny-intro {
+  padding-top: clamp(32px, 3.3vw, 64px);
+  padding-bottom: clamp(144px, 13vw, 244px);
+}
+.ny-intro h1 {
+  font-size: clamp(42px, 5.05vw, 76px);
+  line-height: 1.04;
+}
+.ny-lead {
+  max-width: min(41vw, 515px);
+  margin-top: 22px;
+  font-size: clamp(16px, 1.3vw, 19px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.ny-actions { margin-top: 30px; }
+.ny-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 23px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 650;
+  transition: background-color .18s;
+  cursor: pointer;
+}
+.ny-action svg { width: 19px; height: 19px; }
+.ny-hall {
+  --label: #4742bb;
+  background: #eff1ff;
+}
+.ny-hall#film {
+  --label: #ffd970;
+  background: #171639;
+  color: white;
+}
+.ny-hall#duck {
+  --label: #006657;
+  background: #e2f6f1;
+}
+.ny-hall .ny-label, .ny-hall summary { color: var(--label); }
+.ny-work {
+  background: white;
+  box-shadow: 0 8px 32px #10143a0d;
+}
+#film .ny-work { background: #29294e; }
+
+@media (width > 1820px) {
+  .ny-scene { width: 100%; height: 790px; object-fit: cover; object-position: center 72%; }
+}
+@media (width < 1024px) {
+  .ny-intro { padding-top: 20px; padding-bottom: 16vw; }
+  .ny-actions { margin-top: 22px; }
+  .ny-action { padding: 0 17px; min-height: 46px; font-size: 14px; gap: 7px; }
+}
+@media (width < 768px) {
+  .ny-intro { padding-top: 30px; padding-bottom: min(81vw, 477px); text-align: center; }
+  .ny-label { font-size: 11px; }
+  .ny-intro .ny-label, .ny-actions { justify-content: center; }
+  .ny-intro h1 { font-size: min(10.15vw, 60px); }
+  .ny-lead { max-width: 410px; margin: 18px auto 0; }
+  .ny-scene { width: min(184%, 1080px); left: auto; right: -2%; transform: none; }
+  .ny-actions { gap: 8px; }
+}
+@media (width < 390px) {
+  .ny-action { padding-inline: 12px; font-size: 13px; }
+  .ny-action svg { width: 16px; }
+}
+@media (width < 345px) {
+  .ny-actions a svg { display: none; }
+  .ny-hero .ny-intro { padding-top: 22px; }
+  .ny-hero .ny-action { padding-inline: 10px; }
+}
+@media (height < 550px) {
+  .ny2 dialog.ny-calendar { max-height: 100dvh; overflow: auto; padding: 12px 20px 20px; }
+}
+
 /* The sheet torn off the calendar: it comes loose at one corner, then falls. */
 @keyframes ny-tear {
   0% { transform: none; }
@@ -344,7 +465,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:has(.ny) { scroll-behavior: smooth; }
+  html:has(.ny, .ny2) { scroll-behavior: smooth; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ny-tear { animation-duration: 0.01s; }
