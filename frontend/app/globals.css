@@ -278,3 +278,75 @@
 @media (width >= 64rem) {
   :root { --site-header-height: 72px; }
 }
+
+/* The New Year exhibition (components/exhibit): a hall is a painted wall, the works hang on it. Its colours are the
+   same in both themes, like a poster's. Text pairs hold 4.5:1. */
+:root {
+  --ny-mandarin: #f58220;
+  --ny-frost: #cde3ec;
+  --ny-wine: #4a1027;
+  --ny-spruce: #123f30;
+  --ny-paper: #fffdf8;
+  --ny-ink: #1b1210;
+  --ny-cream: #fff1dc;
+  --ny-red: #c8102e;
+}
+
+@theme inline {
+  --color-ny-mandarin: var(--ny-mandarin);
+  --color-ny-frost: var(--ny-frost);
+  --color-ny-wine: var(--ny-wine);
+  --color-ny-spruce: var(--ny-spruce);
+  --color-ny-paper: var(--ny-paper);
+  --color-ny-ink: var(--ny-ink);
+  --color-ny-cream: var(--ny-cream);
+  --color-ny-red: var(--ny-red);
+}
+
+@layer utilities {
+  /* Posters and tear-off calendars: tall narrow letters, set tight. */
+  .ny-display {
+    font-family: var(--font-ny-display), var(--font-sans);
+    font-weight: 900;
+    line-height: 0.86;
+    letter-spacing: -0.01em;
+  }
+}
+
+.ny {
+  font-family: var(--font-ny), var(--font-sans);
+  font-feature-settings: normal;
+}
+/* On a painted wall the site's blue ring would be lost. */
+.ny :focus-visible {
+  outline-color: currentColor;
+}
+
+/* The sheet torn off the calendar: it comes loose at one corner, then falls. */
+@keyframes ny-tear {
+  0% { transform: none; }
+  25% { transform: rotate(5deg) translateY(6px); opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(-60px, 130%) rotate(-24deg); opacity: 0; }
+}
+.ny-tear {
+  transform-origin: 100% 0;
+  animation: ny-tear 0.7s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+
+@keyframes ny-beat {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.4); }
+  65% { transform: scale(0.92); }
+}
+.ny-beat {
+  animation: ny-beat 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.ny) { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-tear { animation-duration: 0.01s; }
+  .ny-beat { animation: none; }
+}

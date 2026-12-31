@@ -1,4 +1,4 @@
-.PHONY: oauth-relay down logs reset dev db gateway docker migrate run-api run-worker run-web images seed snapshot-save snapshot-load test test-fast
+.PHONY: exhibit-demo oauth-relay down logs reset dev db gateway docker migrate run-api run-worker run-web images seed snapshot-save snapshot-load test test-fast
 
 COMPOSE ?= $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" || echo docker-compose)
 # Secrets shared by every local checkout (OAuth keys): kept outside the repo so new workspaces don't need them
@@ -110,6 +110,11 @@ seed: .env docker images db migrate
 	(cd backend && ARENA_GATEWAY_FAKE=true ARENA_SECRET_KEY="$(ARENA_SECRET_KEY)" \
 		ARENA_APP_DATABASE_URL="postgres://arena_app:$(ARENA_APP_ROLE_PASSWORD)@127.0.0.1:$(PG_PORT)/arena?sslmode=disable" \
 		ARENA_TASKS_HIDDEN_DIR="$(ARENA_TASKS_HIDDEN_DIR)" go run ./cmd/seed)
+
+# Made-up works marked ДЕМО for the New Year exhibition, to see the front page full (needs make dev running).
+# CLEAR=1 takes them down.
+exhibit-demo:
+	@WEB_PORT=$(WEB_PORT) API_PORT=$(API_PORT) bash dev/exhibit-demo.sh $(if $(CLEAR),--clear)
 
 # One Ctrl-C drains (no new runs, the ones in flight finish), a second stops them.
 run-worker:

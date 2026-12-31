@@ -245,6 +245,13 @@ func (p *Previews) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.proxy(w, r, containerName(label), func() {
+		// One request that broke is no reason to stop the app: other people are in it, and what they wrote lives in it.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if sandbox.Running(ctx, containerName(label)) {
+			page(w, http.StatusBadGateway, "The app didn't answer", "This page tries again by itself.", 2, "")
+			return
+		}
 		p.mu.Lock()
 		p.stop(pv)
 		p.mu.Unlock()
@@ -273,6 +280,7 @@ func (p *Previews) proxy(w http.ResponseWriter, r *http.Request, container strin
 			if r.Context().Err() != nil {
 				return // the viewer went away mid-request: the app is fine
 			}
+			p.log.Warn("preview request failed", "app", container, "err", err)
 			failed()
 		},
 	}

@@ -17,6 +17,7 @@ import (
 	"tolerance/internal/admin"
 	"tolerance/internal/agents"
 	"tolerance/internal/alerts"
+	"tolerance/internal/exhibit"
 	"tolerance/internal/identity"
 	"tolerance/internal/platform/clientip"
 	"tolerance/internal/platform/db"
@@ -63,7 +64,7 @@ func main() {
 	d := deps{
 		pool: pool, log: log, users: identity.NewService(pool, cfg.adminEmails), admin: admin.NewService(pool),
 		agents: agentService(pool, box, cfg.subscriptions), runs: runs.NewService(pool, cfg.previewURL, cfg.runConcurrency),
-		limiter: ratelimit.New(nil), providers: providersFromConfig(cfg),
+		exhibit: exhibit.NewService(pool), limiter: ratelimit.New(nil), providers: providersFromConfig(cfg),
 	}
 	// Votes: a person comparing apps does a few a minute; more than this from one voter or address is stuffing.
 	d.runs.VoteAllowed = func(r *http.Request, voterKey string) bool {
@@ -74,6 +75,14 @@ func main() {
 	// Each guest pair is a row (dropped after votePairTTL): enough for a person browsing, not for filling the table.
 	d.runs.GuestPairAllowed = func(r *http.Request) bool {
 		return d.limiter.Allow("pair:ip:"+clientip.FromRequest(r, cfg.trustProxy), 300, time.Hour)
+	}
+
+	d.exhibit.SecureCookies = cfg.secureCookies
+	// Likes: a browser changes its mind a few times; one address may be a whole mobile operator's, so its limit is per
+	// work and leaves room for a crowd, but not for a script.
+	d.exhibit.LikeAllowed = func(r *http.Request, voter, work string) bool {
+		return (voter == "" || d.limiter.Allow("like:voter:"+voter, 120, time.Hour)) &&
+			d.limiter.Allow("like:ip:"+work+":"+clientip.FromRequest(r, cfg.trustProxy), 60, time.Hour)
 	}
 
 	var wg sync.WaitGroup

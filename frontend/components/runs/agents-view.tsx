@@ -44,7 +44,7 @@ export function AgentView({ id }: { id: string }) {
 
   return (
     <div>
-      <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/' }, { label: label.title }]} />
+      <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/coding' }, { label: label.title }]} />
       <StaleNote poll={agent} what={t('агента', 'agent')} className="mt-4" />
       <header className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-5">
         <AgentAvatar name={a.name} size="lg" />

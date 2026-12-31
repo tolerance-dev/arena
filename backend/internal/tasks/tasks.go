@@ -14,6 +14,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -72,7 +73,9 @@ type Task struct {
 	Tagline     Text   `json:"tagline"`
 	TimeLimitS  int    `json:"time_limit_s"`
 	TokenBudget int64  `json:"token_budget"`
-	UI          bool   `json:"ui"` // the app has a web UI: the HTML check, screenshots and the live preview apply
+	// Unlisted: runnable by its address (/t/<slug>) and nowhere else: no ranking, votes, tournament or export (All).
+	Unlisted bool `json:"unlisted,omitempty"`
+	UI       bool `json:"ui"` // the app has a web UI: the HTML check, screenshots and the live preview apply
 	// UIText: strings the home page must show (as HTML or SVG text) right after start, i.e. the seed data.
 	UIText []string `json:"ui_text,omitempty"`
 	Checks []Check  `json:"checks"` // the public checks, listed on the task page
@@ -171,6 +174,9 @@ func Load(hiddenDir string) error {
 			}
 		}
 		err = fs.WalkDir(catalog, dir+"/data", func(p string, d fs.DirEntry, err error) error {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // a task without data
+			}
 			if err != nil || d.IsDir() {
 				return err
 			}
@@ -200,7 +206,19 @@ func Load(hiddenDir string) error {
 	return nil
 }
 
-func All() []*Task { return all }
+// All is the arena's tasks; Unlisted ones are left out.
+func All() []*Task {
+	var out []*Task
+	for _, t := range all {
+		if !t.Unlisted {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// WithUnlisted is every task there is.
+func WithUnlisted() []*Task { return all }
 
 func BySlug(slug string) *Task {
 	for _, t := range all {

@@ -563,17 +563,19 @@ func RemoveByLabel(ctx context.Context, label string) {
 }
 
 // Containers lists this stack's containers (running or not) carrying label (k=v): container id → its arena.run
-// label ("" when it has none). An error means docker didn't answer: the caller should remove nothing.
+// label ("" when it has none). Previews are left out: they are the gateway's, and carry arena.run only because a
+// snapshot keeps the labels of the agent container it was committed from. An error means docker didn't answer: the caller should remove nothing.
 func Containers(ctx context.Context, label string) (map[string]string, error) {
 	out, err := docker(ctx, nil, "ps", "-a", "--filter", "label="+label, "--filter", "label=arena.stack="+Stack,
-		"--format", `{{.ID}} {{.Label "arena.run"}}`)
+		"--format", `{{.ID}} {{.Label "arena.role"}} {{.Label "arena.run"}}`)
 	if err != nil {
 		return nil, err
 	}
 	m := map[string]string{}
 	for _, line := range strings.Split(out, "\n") {
-		if f := strings.Fields(line); len(f) > 0 {
-			m[f[0]] = strings.Join(f[1:], "")
+		// ID, role, run: a label a container doesn't have leaves its place empty.
+		if f := strings.Split(line, " "); len(f) == 3 && f[1] != "preview" {
+			m[f[0]] = f[2]
 		}
 	}
 	return m, nil

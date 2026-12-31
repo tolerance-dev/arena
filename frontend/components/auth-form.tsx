@@ -22,13 +22,13 @@ function oauthError(code: string, t: T) {
 // The /login page, for the admins (visitors look and vote without an account; no link leads here) and for OAuth
 // errors (?error=).
 export function AuthForm() {
-  const [next, setNext] = useState('/')
+  const [next, setNext] = useState('/coding')
   const [error, setError] = useState<string | null>(null)
   const t = useT()
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    setNext(safeReturnPath(q.get('next')) ?? '/')
+    setNext(safeReturnPath(q.get('next')) ?? '/coding')
     const code = q.get('error')
     if (code) setError(oauthError(code, t))
   }, [t])

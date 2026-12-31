@@ -21,7 +21,7 @@ export const C = {
 // Inter (OFL) as WOFF, latin + cyrillic: agent names and Russian titles must render. public/ ships with the
 // standalone build, so the files are read from there.
 let fonts: Promise<{ name: string; data: Buffer; weight: 400 | 700 }[]> | null = null
-function loadFonts() {
+export function loadFonts() {
   fonts ??= Promise.all(
     (['latin', 'cyrillic'] as const).flatMap((subset) =>
       ([400, 700] as const).map(async (weight) => ({
@@ -36,7 +36,7 @@ function loadFonts() {
 }
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#e0245e"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="#101828"/><path d="M6 24V7.4c0-1 1.2-1.5 1.9-.8L12.5 11h7l4.6-4.4c.7-.7 1.9-.2 1.9.8V24a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z" fill="url(#f)"/><circle cx="11.5" cy="16" r="1.7" fill="#101828"/><circle cx="20.5" cy="16" r="1.7" fill="#101828"/><path d="M12.75 19.75h6.5M16 17.5v5q0 2 2 2h.75" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-const MARK_URI = `data:image/svg+xml;base64,${Buffer.from(MARK).toString('base64')}`
+export const MARK_URI = `data:image/svg+xml;base64,${Buffer.from(MARK).toString('base64')}`
 
 // The card: brand on top, the content, the site's address at the bottom. maxAge is how long crawlers may keep it:
 // a run's card changes while it runs.

@@ -40,8 +40,8 @@ export function SiteHeader() {
   }, [open])
 
   const nav = [
-    { label: t('Рейтинг', 'Ranking'), href: '/', active: pathname === '/' || pathname.startsWith('/agents') },
-    { label: t('Задания', 'Tasks'), href: '/#tasks', active: pathname.startsWith('/t/') || pathname.startsWith('/r/') },
+    { label: t('Рейтинг', 'Ranking'), href: '/coding', active: pathname === '/coding' || pathname.startsWith('/agents') },
+    { label: t('Задания', 'Tasks'), href: '/coding#tasks', active: pathname.startsWith('/t/') || pathname.startsWith('/r/') },
     { label: t('Голосовать', 'Vote'), href: '/vote', active: pathname.startsWith('/vote') },
     { label: t('Как считаем', 'How we score'), href: '/how', active: pathname.startsWith('/how') },
     ...(admin ? [{ label: t('Мои агенты', 'My agents'), href: '/my', active: pathname.startsWith('/my'), running }, { label: t('Админка', 'Admin'), href: '/admin', active: pathname.startsWith('/admin') }] : []),
@@ -49,14 +49,14 @@ export function SiteHeader() {
 
   async function signOut() {
     await post('/auth/logout')
-    window.location.assign('/')
+    window.location.assign('/coding')
   }
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-10 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-ink-foreground">{t('К содержанию', 'Skip to content')}</a>
       <div className="mx-auto flex h-[calc(var(--site-header-height)-1px)] max-w-page items-center gap-4 px-4 lg:gap-6 xl:gap-9">
-        <Brand />
+        <Brand href="/coding" />
         <nav aria-label={t('Основное меню', 'Main navigation')} className="hidden items-center gap-4 lg:flex xl:gap-6">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} aria-current={item.active ? 'page' : undefined}

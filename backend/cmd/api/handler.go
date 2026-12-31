@@ -12,6 +12,7 @@ import (
 
 	"tolerance/internal/admin"
 	"tolerance/internal/agents"
+	"tolerance/internal/exhibit"
 	"tolerance/internal/identity"
 	"tolerance/internal/platform/clientip"
 	"tolerance/internal/platform/db"
@@ -28,6 +29,7 @@ type deps struct {
 	admin     *admin.Service
 	agents    *agents.Service
 	runs      *runs.Service
+	exhibit   *exhibit.Service
 	limiter   *ratelimit.Limiter
 	providers map[string]identity.Provider
 }
@@ -59,12 +61,14 @@ func newHandler(cfg config, d deps) http.Handler {
 	adminMux := http.NewServeMux()
 	admin.RegisterRoutes(adminMux, d.admin)
 	runs.RegisterAdminRoutes(adminMux, d.runs)
+	exhibit.RegisterAdminRoutes(adminMux, d.exhibit)
 
 	public := http.NewServeMux()
 	agents.RegisterPublicRoutes(public, d.agents)
 	runs.RegisterPublicRoutes(public, d.runs)
 	runs.RegisterLiveRoutes(public, d.runs)
 	runs.RegisterExportRoutes(public, d.runs)
+	exhibit.RegisterPublicRoutes(public, d.exhibit)
 
 	session := identity.RequireSession(d.users)
 	api := http.NewServeMux()
@@ -85,6 +89,8 @@ func newHandler(cfg config, d deps) http.Handler {
 	api.Handle("/api/v1/vote", public)
 	api.Handle("/api/v1/vote/", public)
 	api.Handle("/api/v1/export/", public)
+	api.Handle("/api/v1/exhibit", public)
+	api.Handle("/api/v1/exhibit/", public)
 
 	top := http.NewServeMux()
 	top.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -130,6 +136,9 @@ type statusWriter struct {
 }
 
 func (s *statusWriter) WriteHeader(code int) { s.status = code; s.ResponseWriter.WriteHeader(code) }
+
+// Unwrap lets http.ResponseController reach the connection (the exhibition's videos extend their write deadline).
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // withMiddleware adds request-id, security headers and one structured log
 // line per request. The line never includes query strings, headers,
