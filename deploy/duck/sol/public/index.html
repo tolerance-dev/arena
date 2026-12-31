@@ -19,7 +19,7 @@
   </header>
   <main>
     <h1>Новогодняя почта</h1>
-    <p class="intro">Отправь 3 пожелания и получи одно в ответ.<br>За 5 посланий — рецепт утки в духовке!</p>
+    <p class="intro">Напиши 3 пожелания и получи одно в ответ,<br>а с ним рецепт утки в духовке!</p>
     <section class="card">
       <form>
         <label for="wish">Послание №&#8239;<span id="number">1</span></label>
@@ -43,7 +43,7 @@
       </form>
       <div id="complete" hidden>
         <img src="duck.webp" alt="">
-        <h2>Все пять писем отправлены!</h2>
+        <h2>Все три письма отправлены!</h2>
         <button class="primary" id="readRecipe">Открыть рецепт</button>
         <button class="text" id="readLetter">Письмо для меня</button>
       </div>
@@ -53,10 +53,9 @@
         <span class="step"></span>
         <span class="step"></span>
         <button class="step gift" id="inbox"><img src="letter.webp" alt=""><span>Пожелание</span></button>
-        <span class="step"></span>
         <button class="step gift" id="recipe"><img src="duck.webp" alt=""><span>Рецепт утки</span></button>
       </div>
-      <p id="status" role="status">Отправлено 0 из 5</p>
+      <p id="status" role="status">Отправлено 0 из 3</p>
     </section>
   </main>
   <dialog aria-labelledby="heading">
@@ -67,9 +66,9 @@
     <button class="primary" id="next">Продолжить</button>
   </dialog>
   <template id="rules">
-    <p>Напиши три разных пожелания. Каждое письмо анонимно и достанется одному человеку. Не указывай в письме личные данные.</p>
-    <p>После третьего письма ты получишь пожелание от другого участника. Если чужих писем пока нет, загляни сюда позже.</p>
-    <p>Отправь ещё два письма, чтобы открыть рецепт запечённой утки. Нажимай на конверт и блюдо под открыткой, чтобы вернуться к подаркам.</p>
+    <p>Напиши три разных пожелания. Другим людям они не пересылаются, их видишь только ты.</p>
+    <p>После третьего письма придёт случайное пожелание от Почты чудес и откроется рецепт запечённой утки.</p>
+    <p>Нажимай на конверт и блюдо под открыткой, чтобы вернуться к подаркам.</p>
     <p>Почта запоминает твой прогресс в этом браузере с помощью cookie.</p>
   </template>
 </body>

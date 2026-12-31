@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Утиная почта</title>
-  <meta name="description" content="Отправьте незнакомцам три новогодних пожелания и получите одно в ответ. За пять писем откроется рецепт утки в духовке.">
+  <meta name="description" content="Напишите три новогодних пожелания и получите одно в ответ, а с ним рецепт утки в духовке.">
   <meta name="theme-color" content="#17564a">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/fonts/fonts.css">
@@ -17,7 +17,7 @@
       <header class="intro">
         <p class="brand">Утиная почта</p>
         <h1>Пока вы пишете письма, утка печётся</h1>
-        <p class="lede">Отправьте <strong>3 новогодних пожелания</strong> незнакомым людям, и одно придёт вам от другого человека. Допишете до <strong>5</strong> и получите рецепт утки из этой духовки.</p>
+        <p class="lede">Напишите <strong>3 новогодних пожелания</strong>, и одно придёт вам в ответ, а с ним рецепт утки из этой духовки.</p>
       </header>
 
       <div class="stove">
@@ -86,9 +86,7 @@
         <ol class="garland" id="garland" aria-label="Отправленные письма">
           <li><i></i></li>
           <li><i></i></li>
-          <li><i></i><span>письмо вам</span></li>
-          <li><i></i></li>
-          <li><i></i><span>рецепт утки</span></li>
+          <li><i></i><span>письмо и рецепт</span></li>
         </ol>
         <p class="status" id="status" role="status">Загружаем почту…</p>
 
@@ -102,11 +100,10 @@
             <p class="hand" id="wish-text"></p>
             <p class="hand sign" id="wish-sign"></p>
           </article>
-          <p class="note" id="house-note" hidden>Другие люди сюда ещё не писали, поэтому первое письмо от самого сайта. Как только появится письмо от человека, оно придёт на эту страницу.</p>
         </section>
 
         <form class="letter" id="form" hidden novalidate>
-          <label for="text" id="text-label">Письмо 1 из 5</label>
+          <label for="text" id="text-label">Письмо 1 из 3</label>
           <textarea class="hand" id="text" name="text" rows="4" maxlength="400" aria-describedby="error" autocomplete="off"></textarea>
           <div class="letter-foot">
             <label class="sign-field" for="sign">Подпись <span>(по желанию)</span>

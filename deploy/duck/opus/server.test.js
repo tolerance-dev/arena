@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createApp } from './server.js';
+
+const WISHES = JSON.parse(readFileSync(new URL('./wishes.json', import.meta.url), 'utf8'));
 
 let server;
 let base;
@@ -30,29 +33,23 @@ function person() {
   };
 }
 
-test('письмо открывается на третьем, рецепт на пятом', async () => {
+test('письмо и рецепт открываются на третьем', async () => {
   const anna = person();
-  for (let n = 1; n <= 5; n++) {
+  for (let n = 1; n <= 3; n++) {
     const { status, body } = await anna.write(`Анна желает счастья номер ${n}`, 'Анна');
     assert.equal(status, 201);
     assert.equal(Boolean(body.wish), n >= 3);
-    assert.equal(Boolean(body.recipe), n >= 5);
-    if (body.wish) assert.equal(body.wish.house, true, 'своё письмо себе не приходит');
+    assert.equal(Boolean(body.recipe), n >= 3);
   }
-  assert.equal((await anna.write('Шестое письмо уже лишнее')).status, 409);
+  assert.equal((await anna.write('Четвёртое письмо уже лишнее')).status, 409);
 
   const boris = person();
   let last;
   for (let n = 1; n <= 3; n++) last = await boris.write(`Борис желает удачи номер ${n}`);
-  assert.match(last.body.wish.text, /^Анна/);
-  assert.equal(last.body.wish.house, false);
+  assert.ok(WISHES.includes(last.body.wish.text), 'приходит готовое пожелание, а не письмо Анны');
 
   const again = await boris.me();
   assert.equal(again.body.wish.text, last.body.wish.text, 'письмо не меняется после обновления');
-
-  const annaNow = (await anna.me()).body;
-  assert.match(annaNow.wish.text, /^Борис/, 'письмо от сайта заменяется настоящим');
-  assert.equal(annaNow.letters.filter((l) => l.delivered).length, 1);
 });
 
 test('пустые, повторные письма и ссылки не засчитываются', async () => {

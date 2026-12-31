@@ -16,8 +16,6 @@
 #   server.sh restore <dump> [table...]
 #                                    whole dump back (api/gateway/web stopped meanwhile), or only these tables' rows
 #                                    into the current schema (e.g. users user_identities agents after a reset)
-#   server.sh letters opus|sol [list | delete ID…]
-#                                    the letters people left on a duck site (duck/letters.mjs)
 #   server.sh status                 what runs and at which tag
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -236,6 +234,9 @@ cmd_deploy() {
   docker exec "$(dc ps -q caddy)" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile \
     || echo "WARNING: caddy reload failed (the container may have just been recreated)" >&2
 
+  # Their code is mounted, not in an image: a running site keeps the old one until a restart. Not fatal, as above.
+  dc restart duck-opus duck-sol || echo "WARNING: the duck sites did not restart" >&2
+
   if healthy; then
     [ -n "$prev" ] && [ "$prev" != "$tag" ] && echo "$prev" > .prev-tag
     # Only the worker uses the runtime, so it moves to the new tag here, with the new worker: a failed migration or
@@ -272,7 +273,6 @@ case "${1:-}" in
   backup) cmd_backup "${2:-}" ;;
   offsite-get) cmd_offsite_get "${2:?usage: server.sh offsite-get <name>.dump.enc}" ;;
   restore) shift; cmd_restore "${1:?usage: server.sh restore <dump> [table...]}" "${@:2}" ;;
-  letters) shift; dc exec -T "duck-${1:?usage: server.sh letters opus|sol [list | delete ID…]}" node --input-type=module - "${@:2}" < duck/letters.mjs ;;
   status) cmd_status ;;
-  *) echo "usage: server.sh deploy <sha> [reset|wipe] | backup [label] | offsite-get <name> | restore <dump> [table...] | letters opus|sol [list | delete ID…] | status" >&2; exit 2 ;;
+  *) echo "usage: server.sh deploy <sha> [reset|wipe] | backup [label] | offsite-get <name> | restore <dump> [table...] | status" >&2; exit 2 ;;
 esac

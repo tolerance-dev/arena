@@ -30,12 +30,13 @@ weather.onclick = () => snowfall(snow.hidden)
 
 function render() {
   const { total, wish } = state
-  form.hidden = total >= 5
-  $('#complete').hidden = total < 5
-  $('#number').textContent = Math.min(5, total + 1)
-  $('#status').textContent = 'Отправлено ' + total + ' из 5'
+  form.hidden = total >= 3
+  $('#complete').hidden = total < 3
+  $('#number').textContent = Math.min(3, total + 1)
+  $('#status').textContent = 'Отправлено ' + Math.min(3, total) + ' из 3'
   steps.forEach((step, i) => {
-    const done = total > i
+    const need = Math.min(3, i + 1)
+    const done = total >= need
     step.classList.toggle('done', done)
     if (!step.matches('button')) {
       step.innerHTML = done ? tick : envelope
@@ -43,7 +44,7 @@ function render() {
     }
     const name = i === 2 ? (done && wish ? 'Твоё письмо' : 'Пожелание') : 'Рецепт утки'
     step.querySelector('span').innerHTML = (done ? '' : lock) + name
-    step.setAttribute('aria-label', done ? name : name + ' · нужно посланий: ' + (i + 1))
+    step.setAttribute('aria-label', done ? name : name + ' · нужно посланий: ' + need)
   })
 }
 
@@ -79,22 +80,17 @@ function invite() {
 function showLetter() {
   if (state.total < 3) {
     modal('locked', 'Пожелание за 3 письма', 'letter')
-    paragraph('После третьего послания здесь появится письмо от другого человека.')
-  } else if (state.wish) {
-    modal('wish', 'Письмо для тебя', 'letter', state.total === 5 ? 'Закрыть' : 'Писать дальше')
-    paragraph(state.wish, 'blockquote')
+    paragraph('После третьего послания здесь появится письмо от Почты чудес.')
   } else {
-    modal('waiting', 'Ждём письмо для тебя', 'letter', state.total === 5 ? 'Закрыть' : 'Писать дальше')
-    paragraph('В ящике пока нет свободных писем от других людей. Загляни сюда позже или пригласи друзей по ссылке.')
-    if (state.total < 5) paragraph('Пока ждёшь, можешь дописать оставшиеся послания и открыть рецепт.')
-    invite()
+    modal('wish', 'Письмо для тебя', 'letter', 'Закрыть')
+    paragraph(state.wish, 'blockquote')
   }
 }
 
 function showRecipe() {
   if (!state.recipe) {
-    modal('locked', 'Рецепт за 5 писем', 'duck')
-    paragraph('Отправь пять посланий, чтобы узнать, как приготовить утку в духовке с румяной корочкой.')
+    modal('locked', 'Рецепт за 3 письма', 'duck')
+    paragraph('Отправь три послания, чтобы узнать, как приготовить утку в духовке с румяной корочкой.')
     return
   }
   modal('recipe', state.recipe.title, 'duck', 'Закрыть')
@@ -145,10 +141,6 @@ async function refresh() {
     state = await post()
     if (state.total === previous.total && state.wish === previous.wish && steps[0].hasChildNodes()) return
     render()
-    if (state.wish && !previous.wish) {
-      if (view === 'waiting') showLetter()
-      else $('#status').textContent = 'Пришло письмо! Нажми на конверт.'
-    }
   } catch (error) {
     failure(error)
   } finally {
@@ -173,7 +165,6 @@ form.onsubmit = async event => {
   send.disabled = true
   field.readOnly = true
   try {
-    const waiting = state.wish === null
     state = await post(field.value)
     field.value = ''
     updateLength()
@@ -184,11 +175,9 @@ form.onsubmit = async event => {
       ], { duration: 430 })
     }
     if (state.total === 3) showLetter()
-    else if (state.total === 5) showRecipe()
     else {
-      $('#status').textContent = 'Письмо отправлено! ' + state.total + ' из 5'
-      if (waiting && state.wish) showLetter()
-      else field.focus()
+      $('#status').textContent = 'Письмо отправлено! ' + state.total + ' из 3'
+      field.focus()
     }
   } catch (error) {
     failure(error)
@@ -199,7 +188,4 @@ form.onsubmit = async event => {
   }
 }
 document.addEventListener('visibilitychange', refresh)
-setInterval(() => {
-  if (state.wish === null) refresh()
-}, 12000)
 refresh()
