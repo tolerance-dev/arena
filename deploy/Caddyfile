@@ -37,8 +37,45 @@
 	}
 }
 
+# Requests one address may make: enough for a dozen visitors behind one mobile operator's address, too few for a script
+# to take the host's only core. No help against a flood from many addresses. args: name, window, events, matcher.
+(limit) {
+	rate_limit {
+		zone {args[0]} {
+			match {
+				{args[3:]}
+			}
+			key {client_ip}
+			window {args[1]}
+			events {args[2]}
+			ipv6_prefix 64
+		}
+	}
+}
+
+# "error" is the shape the duck sites show, code and message are the site's own.
+(limited) {
+	handle_errors 429 {
+		@api path /api/*
+		handle @api {
+			header Content-Type application/json
+			respond `{"code":"rate_limited","message":"Too many requests, try again in a few seconds","error":"Слишком много запросов. Попробуйте через несколько секунд."}` 429
+		}
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "Слишком много запросов, обновите страницу через несколько секунд. / Too many requests, reload in a few seconds." 429
+		}
+	}
+}
+
 {$ARENA_DOMAIN} {
 	import acme_dns
+	import limited
+	import limit api 10s 200 path /api/*
+	import limit static 10s 600 path /_next/static/*
+	# Drawing a share card is the most expensive thing a visitor can ask for.
+	import limit cards 1m 30 path *opengraph-image*
+	import limit pages 10s 150 not path /api/* /_next/static/* *opengraph-image*
 
 	encode zstd gzip
 
@@ -109,6 +146,9 @@ www.{$ARENA_DOMAIN} {
 # The gateway sets frame-ancestors to the site, so previews open only inside tolerance.cc or on their own.
 *.{$ARENA_DOMAIN} {
 	import acme_dns
+	import limited
+	# The duck sites and the previews together.
+	import limit apps 10s 300 path *
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"

@@ -93,7 +93,9 @@ visitor ── DNS: tolerance.cc? ──► Bunny (kiki/coco.bunny.net, script t
   the visitor's country: RU → the relay, anything else → this host. TTL 60 s, so a change reaches people in a minute.
   `bunny-geo.js` is a read-only copy: edit the script in Bunny's dashboard (Edge Scripting → tolerance-geo), then
   mirror it here. Why not the relay for everyone: some VPNs can't reach Selectel at all.
-- Certificates: Caddy (`tolerance-caddy` = caddy + `caddy-dns/bunny`, `caddy/Dockerfile`) gets Let's Encrypt
+- Limits per address (requests to pages, the api, share cards, duck sites and previews): `import limit` lines in the
+  Caddyfile, answered with 429. They stop one script, not a flood from many addresses.
+- Certificates: Caddy (`tolerance-caddy` = caddy + `caddy-dns/bunny` + `caddy-ratelimit`, `caddy/Dockerfile`) gets Let's Encrypt
   certificates for tolerance.cc, www and the `*.tolerance.cc` wildcard through DNS-01, writing TXT records into the
   Bunny zone with `BUNNY_API_KEY` (Bunny's account API key) from `/opt/tolerance/.env`. `server.sh` refuses to
   deploy without it. A rotated key goes into `.env` and a deploy, or certificate renewals start failing.
