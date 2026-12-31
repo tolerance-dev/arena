@@ -84,6 +84,10 @@ func main() {
 		return (voter == "" || d.limiter.Allow("like:voter:"+voter, 120, time.Hour)) &&
 			d.limiter.Allow("like:ip:"+work+":"+clientip.FromRequest(r, cfg.trustProxy), 60, time.Hour)
 	}
+	// Letters on both duck sites together, five a person: a dozen people behind one address an hour, not a script.
+	d.exhibit.LetterAllowed = func(r *http.Request) bool {
+		return d.limiter.Allow("letter:ip:"+clientip.FromRequest(r, cfg.trustProxy), 60, time.Hour)
+	}
 
 	var wg sync.WaitGroup
 	wg.Add(1)

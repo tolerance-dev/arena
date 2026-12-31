@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#092454">
+  <title>Новогодняя почта — обмен пожеланиями</title>
+  <link rel="icon" href="letter.webp">
+  <link rel="preload" href="night.webp" as="image" media="(min-width:901px)">
+  <link rel="preload" href="winter.webp" as="image" media="(max-width:900px)">
+  <link rel="stylesheet" href="style.css">
+  <script src="post.js" defer></script>
+</head>
+<body>
+  <div class="scene" aria-hidden="true"><div id="snow"></div></div>
+  <header>
+    <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1-1.5 2M12 17v.1"/></svg>Как это работает?</button>
+    <button id="weather" aria-pressed="true" aria-label="Снегопад"><svg viewBox="0 0 24 24"><path d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2.5 6.5l19 11M2.5 17.5l19-11M3 10l4-1-1-4M18 19l-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></svg><span>Снег</span><i></i></button>
+  </header>
+  <main>
+    <h1>Новогодняя почта</h1>
+    <p class="intro">Отправь 3 пожелания и получи одно в ответ.<br>За 5 посланий — рецепт утки в духовке!</p>
+    <section class="card">
+      <form>
+        <label for="wish">Послание №&#8239;<span id="number">1</span></label>
+        <div class="stamp" aria-hidden="true">
+          <img src="stamp.webp" alt="">
+          <svg viewBox="0 0 135 72">
+            <path d="M1 29q12 5 26 0t26 0M1 37q12 5 26 0t26 0M1 45q12 5 26 0t26 0M1 53q12 5 26 0t26 0"/>
+            <circle cx="79" cy="36" r="33"/><circle cx="79" cy="36" r="29"/><circle cx="79" cy="36" r="20"/>
+            <path id="curve" stroke="none" d="M54 36a25 25 0 1 1 50 0"/>
+            <text><textPath href="#curve" startOffset="50%" text-anchor="middle">ПОЧТА ЧУДЕС</textPath></text>
+            <path d="M79 22v28M67 29l24 14M67 43l24-14M75 25l4 4 4-4M75 47l4-4 4 4M67 34l5-1-1-5M87 44l-1-5 5-1M67 38l5 1-1 5M87 28l-1 5 5 1"/>
+            <circle cx="79" cy="61" r="1"/><circle cx="70" cy="59" r="1"/><circle cx="88" cy="59" r="1"/>
+          </svg>
+        </div>
+        <textarea id="wish" maxlength="300" placeholder="Пусть в новом году..." aria-describedby="error"></textarea>
+        <div class="actions">
+          <span id="length">0 / 300</span>
+          <button class="primary" disabled>Отправить <svg viewBox="0 0 24 24"><path d="m2 10 20-8-8 20-3-9zM11 13 22 2"/></svg></button>
+        </div>
+        <p id="error" role="alert"></p>
+      </form>
+      <div id="complete" hidden>
+        <img src="duck.webp" alt="">
+        <h2>Все пять писем отправлены!</h2>
+        <button class="primary" id="readRecipe">Открыть рецепт</button>
+        <button class="text" id="readLetter">Письмо для меня</button>
+      </div>
+    </section>
+    <section class="progress" aria-label="Прогресс отправки">
+      <div class="track">
+        <span class="step"></span>
+        <span class="step"></span>
+        <button class="step gift" id="inbox"><img src="letter.webp" alt=""><span>Пожелание</span></button>
+        <span class="step"></span>
+        <button class="step gift" id="recipe"><img src="duck.webp" alt=""><span>Рецепт утки</span></button>
+      </div>
+      <p id="status" role="status">Отправлено 0 из 5</p>
+    </section>
+  </main>
+  <dialog aria-labelledby="heading">
+    <button aria-label="Закрыть" id="close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+    <img id="prize" src="letter.webp" alt="">
+    <h2 id="heading"></h2>
+    <div id="details"></div>
+    <button class="primary" id="next">Продолжить</button>
+  </dialog>
+  <template id="rules">
+    <p>Напиши три разных пожелания. Каждое письмо анонимно и достанется одному человеку. Не указывай в письме личные данные.</p>
+    <p>После третьего письма ты получишь пожелание от другого участника. Если чужих писем пока нет, загляни сюда позже.</p>
+    <p>Отправь ещё два письма, чтобы открыть рецепт запечённой утки. Нажимай на конверт и блюдо под открыткой, чтобы вернуться к подаркам.</p>
+    <p>Почта запоминает твой прогресс в этом браузере с помощью cookie.</p>
+  </template>
+</body>
+</html>

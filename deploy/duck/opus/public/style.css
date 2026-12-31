@@ -1,0 +1,225 @@
+/* Кухня 31 декабря: слева духовка с уткой, справа стол с письмами, снизу карточка рецепта. */
+:root {
+  color-scheme: light;
+  --wall: #17564a;
+  --wall-line: #1f6456;
+  --enamel: #e6f0ec;
+  --enamel-shade: #b9cfc7;
+  --paper: #f7fbff;
+  --paper-line: #cfe0ee;
+  --ink: #0e2f29;
+  --ink-soft: #456961;
+  --on-wall: #e9f5f0;
+  --on-wall-soft: #b5d3ca;
+  --mandarin: #ff9d2e;
+  --cranberry: #b3203a;
+  --iron: #20302c;
+
+  --display: "Dela Gothic One", "Arial Black", sans-serif;
+  --text: "Golos Text", system-ui, sans-serif;
+  --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  color: var(--on-wall);
+  background-color: var(--wall);
+  background-image:
+    linear-gradient(var(--wall-line) 2px, transparent 2px),
+    linear-gradient(90deg, var(--wall-line) 2px, transparent 2px);
+  background-size: 92px 92px;
+  font: 400 1.0625rem/1.55 var(--text);
+}
+
+main {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1rem, 4vw, 2.5rem) 4rem;
+}
+
+h1, h2, p, ol, ul, dl, dd { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1, h2 { font-family: var(--display); font-weight: 400; text-wrap: balance; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--mandarin); outline-offset: 3px; }
+h2:focus { outline: none; }
+.hand { font-family: var(--hand); font-weight: 500; }
+
+/* ---------- Раскладка ---------- */
+.kitchen {
+  display: grid;
+  gap: 1.75rem clamp(2rem, 5vw, 4.5rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+.stove { width: min(100%, 300px); margin-inline: auto; }
+
+@media (min-width: 860px) {
+  .kitchen {
+    grid-template: "stove intro" auto "stove desk" 1fr / minmax(0, 9fr) minmax(0, 11fr);
+  }
+  .intro { grid-area: intro; }
+  .desk { grid-area: desk; }
+  .stove { grid-area: stove; width: 100%; position: sticky; top: 2rem; align-self: start; }
+  .stove svg { max-height: calc(100vh - 4rem); }
+}
+
+.brand { font-weight: 600; color: var(--mandarin); margin-bottom: .75rem; }
+h1 { font-size: clamp(1.85rem, 1.2rem + 2.6vw, 2.9rem); line-height: 1.16; }
+.lede { margin-top: 1rem; max-width: 34em; color: var(--on-wall-soft); }
+.lede strong { color: var(--on-wall); font-weight: 600; }
+
+/* ---------- Духовка ---------- */
+.stove svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+body { --skin: #f1cfb8; --crisp: #dfae93; --turn: 0deg; --heat: 0; }
+body[data-count="1"] { --skin: #f2c79b; --crisp: #dda26f; --turn: 50deg; --heat: .35; }
+body[data-count="2"] { --skin: #efb673; --crisp: #d48b44; --turn: 95deg; --heat: .5; }
+body[data-count="3"] { --skin: #e79f4c; --crisp: #c47329; --turn: 140deg; --heat: .68; }
+body[data-count="4"] { --skin: #da8733; --crisp: #ae5b1c; --turn: 185deg; --heat: .84; }
+body[data-count="5"] { --skin: #c96f22; --crisp: #944513; --turn: 230deg; --heat: 1; }
+
+.shadow { fill: #0c3a31; }
+.enamel { fill: var(--enamel); }
+.iron { fill: var(--iron); }
+.seam { stroke: var(--enamel-shade); stroke-width: 2; }
+.knobs circle { fill: var(--iron); }
+.knobs path { stroke: var(--enamel); stroke-width: 4; stroke-linecap: round; }
+.knobs .pointer { stroke: var(--mandarin); transform: rotate(var(--turn)); transition: transform .8s cubic-bezier(.3, 1.4, .5, 1); }
+.display { fill: #14201d; }
+.temp { fill: var(--mandarin); font: 600 25px var(--text); font-variant-numeric: tabular-nums; }
+.cavity { fill: #2a1a16; }
+.fire { opacity: var(--heat); transition: opacity 1.2s; }
+.rack { stroke: #8c7a70; stroke-width: 3; opacity: .55; }
+.skin { fill: var(--skin); transition: fill 1.2s; }
+.crisp { fill: var(--crisp); transition: fill 1.2s; }
+.line { stroke: var(--crisp); stroke-width: 4; stroke-linejoin: round; transition: fill 1.2s, stroke 1.2s; }
+.shine { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; opacity: .4; }
+.bone { stroke: #f3e6d6; stroke-width: 13; stroke-linecap: round; }
+.frill { fill: #fff; }
+.fruit circle { fill: var(--mandarin); }
+.fruit .leaf { fill: #5fa55a; }
+.tray { fill: #5b6a66; }
+.glass { fill: #0d1f1b; opacity: .2; }
+.glare { fill: #fff; opacity: .1; }
+.handle { fill: var(--iron); }
+.towel { fill: var(--cranberry); }
+.towel-stripe { stroke: #fff; stroke-width: 3; }
+.towel, .towel-stripe { transition: opacity .3s; }
+.steam { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; opacity: 0; transition: opacity 1s .8s; }
+.door .enamel, .glass { transition: fill .6s .8s, opacity .6s .8s; }
+.door { transform-origin: 210px 416px; transition: transform 1.1s cubic-bezier(.5, 0, .3, 1) .3s; }
+
+body[data-count="5"] .door { transform: scaleY(-.24); }
+body[data-count="5"] .door .enamel { fill: #9db8af; }
+body[data-count="5"] .glass { opacity: .55; }
+body[data-count="5"] .towel, body[data-count="5"] .towel-stripe { opacity: 0; }
+body[data-count="5"] .steam { opacity: .65; }
+.steam path { animation: rise 3s ease-in-out infinite; }
+.steam path:nth-child(2) { animation-delay: -1s; }
+.steam path:nth-child(3) { animation-delay: -2s; }
+@keyframes rise { 50% { transform: translateY(-9px); } }
+
+/* ---------- Гирлянда ---------- */
+.garland { display: grid; grid-template-columns: repeat(5, 1fr); }
+.garland li { position: relative; display: grid; justify-items: center; align-content: start; gap: .5rem; min-width: 0; }
+.garland li:not(:last-child)::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 100%; height: 22px;
+  border-bottom: 3px solid var(--iron); border-radius: 0 0 50% 50%;
+}
+.garland i {
+  position: relative; width: 26px; height: 36px; margin-top: 8px;
+  background: #0f4137; border: 2px solid var(--on-wall-soft); border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  transition: background .5s, border-color .5s, box-shadow .5s;
+}
+.garland i::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 12px; height: 10px;
+  translate: -50% 0; background: var(--iron); border-radius: 3px 3px 0 0;
+}
+.garland .lit i { background: var(--mandarin); border-color: #ffd08f; box-shadow: 0 0 22px 5px rgb(255 157 46 / .5); }
+.garland span { font-size: .875rem; line-height: 1.25; text-align: center; color: var(--on-wall-soft); }
+.garland .lit span { color: var(--on-wall); font-weight: 600; }
+
+.status { margin: 1.25rem 0 1rem; font-weight: 500; }
+
+/* ---------- Новое письмо ---------- */
+.letter, .postcard { color: var(--ink); background: var(--paper); border-radius: 6px; box-shadow: 0 10px 0 -4px #0c3a31; }
+.letter { padding: 1.1rem 1.25rem 1.25rem; }
+.letter label { font-weight: 600; }
+textarea, .letter input { width: 100%; border: 0; background: transparent; }
+textarea {
+  display: block; margin: .35rem 0 1rem; padding: 0; resize: vertical; min-height: 8.8rem;
+  font-size: 1.65rem; line-height: 2.2rem;
+  background: repeating-linear-gradient(transparent 0 calc(2.2rem - 2px), var(--paper-line) calc(2.2rem - 2px) 2.2rem) local;
+}
+textarea:focus-visible, .letter input:focus-visible { outline: none; }
+.letter:has(textarea:focus-visible, input:focus-visible) { outline: 3px solid var(--mandarin); outline-offset: 3px; }
+::placeholder { color: #5f7f92; opacity: 1; }
+.letter-foot { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 1.5rem; }
+.sign-field { flex: 1 1 200px; font-size: .9375rem; }
+.sign-field span { font-weight: 400; color: var(--ink-soft); }
+.letter input { font-size: 1.45rem; line-height: 1.4; padding: 0; border-bottom: 2px solid var(--paper-line); border-radius: 0; }
+.send, .print {
+  border: 0; border-radius: 6px; padding: .8rem 1.4rem; cursor: pointer;
+  font-weight: 600; color: #fff; background: var(--cranberry); transition: background .15s;
+}
+.send:hover, .print:hover { background: #941930; }
+.send:disabled { opacity: .6; cursor: progress; }
+.error:not(:empty) { margin-top: .9rem; color: var(--cranberry); font-weight: 500; }
+
+/* ---------- Полученное письмо ---------- */
+.arrived { margin-bottom: 1.75rem; }
+.arrived h2, .sent h2 { font-size: 1.25rem; margin-bottom: .75rem; }
+.envelope {
+  position: relative; display: grid; place-items: end center; width: 100%; height: 190px; padding: 0 0 1.4rem;
+  border: 0; border-radius: 6px; cursor: pointer; overflow: hidden; background: #cfe3f2; color: #fff;
+  animation: land .7s cubic-bezier(.2, 1.3, .4, 1);
+}
+.flap { position: absolute; inset: 0 0 38%; background: #b4d0e5; clip-path: polygon(0 0, 100% 0, 50% 100%); transition: background .15s; }
+.envelope:hover .flap { background: #a4c5de; }
+.open-label { position: relative; padding: .6rem 1.2rem; border-radius: 6px; background: var(--cranberry); font-weight: 600; }
+@keyframes land { from { transform: translateY(-40px) rotate(-3deg); } }
+
+.postcard { padding: 1.5rem; border: 10px solid; border-image: repeating-linear-gradient(-45deg, var(--cranberry) 0 14px, var(--paper) 14px 24px, #2f7fae 24px 38px, var(--paper) 38px 48px) 10; }
+.postcard .hand { font-size: 1.85rem; line-height: 1.25; white-space: pre-line; overflow-wrap: anywhere; }
+.postcard .sign { margin-top: .75rem; font-size: 1.5rem; text-align: right; color: var(--ink-soft); }
+.note { margin-top: 1rem; font-size: .9375rem; color: var(--on-wall-soft); }
+
+/* ---------- Отправленные ---------- */
+.sent { margin-top: 2.25rem; }
+.sent li { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-top: 2px solid var(--wall-line); }
+.sent .hand { min-width: 0; font-size: 1.35rem; line-height: 1.25; white-space: pre-line; overflow-wrap: anywhere; }
+.sent small { flex: none; font-size: .875rem; line-height: 1.7rem; color: var(--on-wall-soft); }
+.sent small.done { color: var(--mandarin); font-weight: 600; }
+
+/* ---------- Рецепт ---------- */
+.recipe { margin-top: 3.5rem; padding: clamp(1.25rem, 4vw, 3rem); color: var(--ink); background: var(--enamel); border-radius: 10px; }
+.recipe h2 { max-width: 16em; font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); line-height: 1.2; }
+.recipe dl { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin-top: 1.25rem; }
+.recipe dt { font-size: .875rem; color: var(--ink-soft); }
+.recipe dd { font-weight: 600; }
+.recipe-body { display: grid; gap: 2rem clamp(2rem, 5vw, 4rem); margin-top: 2rem; }
+.ingredients h3 { margin: 0 0 .25rem; font-size: 1rem; font-weight: 700; }
+.ingredients ul + h3 { margin-top: 1.5rem; }
+.ingredients li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--enamel-shade); }
+.ingredients li span:last-child { text-align: right; color: var(--ink-soft); }
+.steps { display: grid; gap: 1.25rem; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); counter-increment: step; }
+.steps li::before { content: counter(step); font-family: var(--display); font-size: 1.25rem; line-height: 1.6rem; color: var(--cranberry); }
+.steps h3 { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.steps p { max-width: 62ch; }
+.tip { max-width: 65ch; margin: 2rem 0 1.5rem; font-weight: 500; }
+@media (min-width: 760px) { .recipe-body { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media print {
+  body, .recipe { background: none; }
+  .kitchen, .print { display: none; }
+  main, .recipe { margin: 0; padding: 0; }
+  .steps li { break-inside: avoid; }
+}

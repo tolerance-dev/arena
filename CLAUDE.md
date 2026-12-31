@@ -114,10 +114,12 @@ models per task (dog card, film, duck site; not the same ones in every hall), al
 work (cookie `arena_guest`, set with the first like). It shares nothing with runs and votes, so after the holidays
 delete it and move `/coding` back to `/`. The owner hangs works on `/admin/exhibit`, no deploy: the browser makes the
 previews and posters, files live in the database (20 MB each, under Caddy's 24 MB for `/api`). `make exhibit-demo` puts up made-up
-works marked ДЕМО locally (`CLEAR=1` removes them). The duck site is built by the arena: the task `duck` is
-`unlisted` (`tasks.All()` leaves it out of the ranking, votes and tournament), run it from `/t/duck`; a run whose
-preview address is in a work keeps its snapshot (`collectImages`). An app's state lives in its preview container and
-is gone after 10 idle minutes. Its colours are the `--ny-*` tokens.
+works marked ДЕМО locally (`CLEAR=1` removes them). The duck sites were made
+outside the arena and run on prod from `deploy/duck/{opus,sol}` as `duck-opus`/`duck-sol.tolerance.cc`: the models' own
+code, don't edit it. What they lack is around them: a network with only Caddy, a letter limit per address (Caddy asks
+`/api/v1/exhibit/letter`), `server.sh letters` to delete a bad letter. The arena's task `duck` (`unlisted`: left out of
+the ranking, votes and tournament) still runs from `/t/duck`; a run whose preview address is in a work keeps its
+snapshot (`collectImages`). Its colours are the `--ny-*` tokens.
 
 ## Running locally
 

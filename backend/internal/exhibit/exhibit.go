@@ -63,7 +63,9 @@ const cacheMax = 256 << 20
 type Service struct {
 	pool *db.Pool
 	// LikeAllowed limits likes per visitor and address; nil allows everything.
-	LikeAllowed   func(r *http.Request, voter, work string) bool
+	LikeAllowed func(r *http.Request, voter, work string) bool
+	// LetterAllowed limits letters to the duck sites per address; nil allows everything.
+	LetterAllowed func(r *http.Request) bool
 	SecureCookies bool
 
 	// Files by hash, so a crowd watching a video (a request per range) doesn't read it from the database each time.
