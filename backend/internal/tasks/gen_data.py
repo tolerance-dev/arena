@@ -22,13 +22,15 @@ TIME_LIMIT_S = 1800
 TOKEN_BUDGET = 2_000_000
 
 
-def task_json(slug, order, title, tagline, ui_text, checks=(), kind="build", scenarios=()):
+def task_json(slug, order, title, tagline, ui_text, checks=(), kind="build", scenarios=(), unlisted=False):
     # ui_text = strings the home page must show right after start. checks = HTTP and page checks run in order (see
     # verify.py); the score is the share of them passed. kind: "build" = to a spec, ranked by the checks; "invent"
     # (rethink a known product) and "startup" (an MVP for one person's real problem) = the agent designs the product,
     # the checks only gate it and people's votes rank it, trying the scenarios.
     obj = {"order": order, "kind": kind, "title": title, "tagline": tagline, "time_limit_s": TIME_LIMIT_S,
            "token_budget": TOKEN_BUDGET, "ui": True, "ui_text": ui_text, "checks": list(checks)}
+    if unlisted:  # only at /t/<slug>: outside the ranking, the votes and the tournament
+        obj["unlisted"] = True
     if scenarios:
         obj["scenarios"] = list(scenarios)
     with open(os.path.join(out, slug, "task.json"), "w") as f:
@@ -653,6 +655,12 @@ print("ok", len(products), len(hotels), len(rooms), len(movies), "top", top["tit
 # ---------- the voted tasks: invent and startup (gen_invent.py) ----------
 import gen_invent
 print("voted", *gen_invent.generate(out, task_json))
+
+# ---------- the New Year exhibition's third hall (internal/exhibit): run by hand at /t/duck, not part of the arena ----------
+task_json("duck", 100, {"en": "Earn your duck", "ru": "Заслужить утку"},
+          {"en": "A site to swap New Year wishes with strangers: leave three to get one, leave five to get a roast duck recipe.",
+           "ru": "Сайт, где люди обмениваются новогодними пожеланиями: оставил три — получил одно, оставил пять — получил рецепт утки."},
+          [], kind="startup", unlisted=True)
 
 
 # ---------- hidden checks ----------

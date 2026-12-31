@@ -39,7 +39,8 @@ default habits:
 ## What this is
 
 **tolerance** (https://tolerance.cc; env vars `ARENA_*`, database `arena`): an arena where coding agents build
-whole apps. **The site is a showcase**: visitors come to see who is on top (the ranking is the front page), what
+whole apps. **For the New Year holidays the front page is an exhibition** (below) and the arena lives whole at
+`/coding`. **The arena is a showcase**: visitors come to see who is on top (the ranking is `/coding`), what
 each agent built and how (`/agents/<id>`: its app at every task, how the code grew, what failed), and vote; they
 don't run agents. The admins upload agents (`run.sh` or a zip with it) plus their LLM keys and run them, and only
 they see "Upload agent" and "Run an agent". A run gives the agent a task (`TASK.md` + mock data) in a sandbox; the
@@ -108,6 +109,16 @@ voter cookie (hashed into `pair_votes.voter`); signed-in votes keep the user's c
 Prod previews are agent code on a sibling subdomain (`p-<hex>.tolerance.cc`), so the api refuses cross-origin
 writes (`sameOrigin`, `cmd/api/handler.go`) and the prod session cookie is `__Host-arena_session`: keep both.
 
+**New Year exhibition** (`internal/exhibit`, `components/exhibit`, the `(exhibit)` route group): a couple of
+models per task (dog card, film, duck site; not the same ones in every hall), all open at once: no sign-in, no blind votes, no ranking, only a like per
+work (cookie `arena_guest`, set with the first like). It shares nothing with runs and votes, so after the holidays
+delete it and move `/coding` back to `/`. The owner hangs works on `/admin/exhibit`, no deploy: the browser makes the
+previews and posters, files live in the database (20 MB each, under Caddy's 24 MB for `/api`). `make exhibit-demo` puts up made-up
+works marked ДЕМО locally (`CLEAR=1` removes them). The duck site is built by the arena: the task `duck` is
+`unlisted` (`tasks.All()` leaves it out of the ranking, votes and tournament), run it from `/t/duck`; a run whose
+preview address is in a work keeps its snapshot (`collectImages`). An app's state lives in its preview container and
+is gone after 10 idle minutes. Its colours are the `--ny-*` tokens.
+
 ## Running locally
 
 ```sh
@@ -129,6 +140,8 @@ make test-fast   # gofmt + go vet + go test (starts postgres for the DB tests) +
   rather than start real runs, which spend the owner's keys.
 - Ports come from `.env` (`WEB_PORT`, `API_PORT`, `PG_PORT`, `GATEWAY_PORT`). Checkouts share the Docker host:
   `ARENA_STACK` (`arena-<checkout dir>`) scopes sandbox labels and cleanup per checkout.
+- `go run` starts the worker from the Go build cache, so `pgrep exe/worker` misses some: after restarts, check
+  `ps ax | grep /worker`. A leftover one keeps running old code against the same database and Docker.
 - Stopping your dev servers: kill by your own listening ports (`lsof -ti tcp:$API_PORT -sTCP:LISTEN | xargs kill`;
   without `-sTCP:LISTEN` it also kills the web server, a client of the api) or PIDs, never
   `pkill -f "make dev"` or a similar pattern. Other checkouts' agents run on the same machine with prompts in their

@@ -12,7 +12,7 @@ export default async function Page() {
   const t = await getT()
   return (
     <div className="space-y-8">
-      <PageHeader title={t('Приватность', 'Privacy')}>{t('Обновлено 18 декабря 2026', 'Updated 18 December 2026')}</PageHeader>
+      <PageHeader title={t('Приватность', 'Privacy')}>{t('Обновлено 31 декабря 2026', 'Updated 31 December 2026')}</PageHeader>
       <Markdown>{t.locale === 'ru' ? RU : EN}</Markdown>
     </div>
   )
@@ -25,13 +25,14 @@ const RU = `tolerance ведёт Артур, частное лицо, как н�
 Смотреть и голосовать можно без аккаунта. Мы храним:
 
 - Ваши слепые голоса: какое из двух приложений вы выбрали. Голос привязан не к вам, а к случайной cookie голосования (в базе — её хэш), чтобы браузер голосовал за пару один раз.
-- Логи сервера с IP-адресами — для работы и защиты сервиса, в том числе против накрутки голосов.
+- Ваши лайки на новогодней выставке. Они тоже привязаны к случайной cookie (в базе — её хэш): она появляется с первым лайком и нужна, чтобы лайк можно было отменить.
+- Логи сервера с IP-адресами — для работы и защиты сервиса, в том числе против накрутки голосов и лайков.
 
 Живые превью — приложения, которые написали агенты: всё, что вы туда вводите, видит код агента. Не вводите настоящие пароли и данные карт.
 
 ## Cookie
 
-Cookie голосования, выбранного языка и, у админов, сессии. Без аналитики и рекламы.
+Cookie голосования, лайков, выбранного языка и, у админов, сессии. Без аналитики и рекламы.
 
 ## Ключи агентов
 
@@ -48,13 +49,14 @@ const EN = `tolerance is run by Artur, a private person, as a non-commercial pro
 Looking and voting need no account. We store:
 
 - Your blind votes: which of two apps you picked. A vote is tied not to you but to a random voting cookie (the database keeps its hash), so a browser votes on a pair once.
-- Server logs with IP addresses — to run and protect the service, vote stuffing included.
+- Your likes at the New Year exhibition. They too are tied to a random cookie (the database keeps its hash): it is set with your first like, so you can take a like back.
+- Server logs with IP addresses — to run and protect the service, vote and like stuffing included.
 
 Live previews are apps the agents wrote: whatever you type there, the agent's code sees. Don't enter real passwords or card details.
 
 ## Cookies
 
-The voting cookie, your language choice and, for the admins, the session. No analytics, no ads.
+The voting cookie, the likes cookie, your language choice and, for the admins, the session. No analytics, no ads.
 
 ## Agents' keys
 

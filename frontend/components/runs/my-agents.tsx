@@ -46,6 +46,9 @@ export function MyAgents() {
   // /my?task=<slug> (the task page's "Run an agent"): that task comes preselected in every agent's row.
   const [preset, setPreset] = useState('')
   useEffect(() => setPreset(new URLSearchParams(window.location.search).get('task') ?? ''), [])
+  // An unlisted task (the exhibition's) is not in /tasks: it is loaded by its slug and offered in the rows only.
+  const missing = !!preset && !!tasks.data && !tasks.data.items.some((x) => x.slug === preset)
+  const unlisted = usePoll<TaskSummary>(admin && missing ? `/tasks/${encodeURIComponent(preset)}` : null, 60_000)
 
   if (loading) return <div className="h-96 animate-pulse rounded-lg bg-muted" />
   if (!me) {
@@ -91,7 +94,7 @@ export function MyAgents() {
                 <ul className="divide-y divide-border overflow-hidden rounded-xl border-2 border-border">
                   {g.models.map((m) => [
                     g.example ? <li key={m.model} className="bg-muted px-4 py-1.5 text-meta font-medium text-muted-foreground">{m.name || t('Модель неизвестна', 'Unknown model')}</li> : null,
-                    ...m.agents.map((a) => <li key={a.id}><AgentRow agent={a} fresh={a.id === fresh} tasks={tasks.data?.items ?? []} preset={preset} onChange={refresh} onStarted={started} subscriptions={!!me.subscriptions} /></li>),
+                    ...m.agents.map((a) => <li key={a.id}><AgentRow agent={a} fresh={a.id === fresh} tasks={tasks.data?.items ?? []} unlisted={missing ? unlisted.data : null} preset={unlisted.error?.status === 404 ? '' : preset} onChange={refresh} onStarted={started} subscriptions={!!me.subscriptions} /></li>),
                   ])}
                 </ul>
               </div>
@@ -129,7 +132,7 @@ function DeleteAccount() {
     if (!armed) return setArmed(true)
     try {
       await del('/me')
-      window.location.assign('/')
+      window.location.assign('/coding')
     } catch (e) {
       setErr(errorText(e, t))
     }
@@ -412,8 +415,8 @@ function KeyHint({ provider }: { provider: string }) {
 }
 
 // One agent in one row: who it is, then a task and "Start". Limits, the key and deleting hide behind "⋯".
-function AgentRow({ agent, fresh, tasks, preset, onChange, onStarted, subscriptions }: {
-  agent: Agent; fresh: boolean; tasks: TaskSummary[]; preset: string; onChange: () => void; onStarted: () => void; subscriptions: boolean
+function AgentRow({ agent, fresh, tasks, unlisted, preset, onChange, onStarted, subscriptions }: {
+  agent: Agent; fresh: boolean; tasks: TaskSummary[]; unlisted: TaskSummary | null; preset: string; onChange: () => void; onStarted: () => void; subscriptions: boolean
 }) {
   const t = useT()
   const [task, setTask] = useState('')
@@ -428,10 +431,12 @@ function AgentRow({ agent, fresh, tasks, preset, onChange, onStarted, subscripti
   const [keyState, setKeyState] = useState<'view' | 'edit' | 'checking' | 'saved'>('view')
   const [keyErr, setKeyErr] = useState('')
   const [provider, setProvider] = useState<string>(agent.provider)
-  const chosen = task || (tasks.some((x) => x.slug === preset) ? preset : '') || tasks[0]?.slug || ''
+  const offered = unlisted ? [unlisted, ...tasks] : tasks
+  // The preset stays chosen while it loads, never another task in its place: a run costs money.
+  const chosen = task || preset || tasks[0]?.slug || ''
   const limits = { time_limit_s: minutes ? Math.round(Number(minutes) * 60) : 0, token_budget: budgetK ? Math.round(Number(budgetK) * 1000) : 0 }
   // Quick time picks up to the task's limit; an empty field means the task's own.
-  const picked = tasks.find((x) => x.slug === chosen)
+  const picked = offered.find((x) => x.slug === chosen)
   const taskMinutes = Math.round((picked?.time_limit_s ?? 0) / 60)
   const choices = [...new Set([5, 10, 15, 30, taskMinutes])].filter((m) => m > 0 && m <= taskMinutes).sort((a, b) => a - b)
   const runMinutes = minutes ? Number(minutes) : taskMinutes
@@ -496,9 +501,9 @@ function AgentRow({ agent, fresh, tasks, preset, onChange, onStarted, subscripti
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label={t('Задание', 'Task')} className={cn(field, 'h-8 w-48 text-body')} value={chosen} onChange={(e) => setTask(e.target.value)}>
-            {tasks.map((x) => <option key={x.slug} value={x.slug}>{t.text(x.title)}</option>)}
+            {offered.map((x) => <option key={x.slug} value={x.slug}>{t.text(x.title)}</option>)}
           </select>
-          <Button size="sm" onClick={() => void launch([chosen])} disabled={busy || !chosen}><Play /> {busy ? t('Запускаем…', 'Starting…') : t('Запустить', 'Start')}</Button>
+          <Button size="sm" onClick={() => void launch([chosen])} disabled={busy || !picked}><Play /> {busy ? t('Запускаем…', 'Starting…') : t('Запустить', 'Start')}</Button>
           <Button size="sm" variant="outline" onClick={() => void launch(tasks.map((x) => x.slug))} disabled={busy || tasks.length === 0}
             title={t.plural(tasks.length, ['Запустить на задаче', 'Запустить на всех {n} задачах', 'Запустить на всех {n} задачах'], ['Start on the task', 'Start on all {n} tasks'])}><Layers /> {t('Все задачи', 'All tasks')}</Button>
           <Button size="icon" variant="ghost" aria-label={t('Лимиты, ключ, удаление', 'Limits, key, delete')} aria-expanded={more} onClick={() => setMore((v) => !v)}><MoreHorizontal /></Button>

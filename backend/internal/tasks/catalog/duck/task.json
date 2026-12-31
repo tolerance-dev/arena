@@ -1,0 +1,18 @@
+{
+  "order": 100,
+  "kind": "startup",
+  "title": {
+    "en": "Earn your duck",
+    "ru": "Заслужить утку"
+  },
+  "tagline": {
+    "en": "A site to swap New Year wishes with strangers: leave three to get one, leave five to get a roast duck recipe.",
+    "ru": "Сайт, где люди обмениваются новогодними пожеланиями: оставил три — получил одно, оставил пять — получил рецепт утки."
+  },
+  "time_limit_s": 1800,
+  "token_budget": 2000000,
+  "ui": true,
+  "ui_text": [],
+  "checks": [],
+  "unlisted": true
+}

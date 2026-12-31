@@ -67,9 +67,10 @@ export function AdminView() {
 
   return (
     <div className="space-y-10">
-      <PageHeader title={t('Админка', 'Admin')} actions={o && (
+      <PageHeader title={t('Админка', 'Admin')} actions={o && (<>
+        <Button variant="outline" render={<Link href="/admin/exhibit" />} nativeButton={false}>{t('Новогодняя выставка', 'New Year exhibition')}</Button>
         <span className="text-ui text-muted-foreground tnum">{t(`${o.queued} в очереди · ${o.running} идёт`, `${o.queued} queued · ${o.running} running`)}</span>
-      )}>{t('Куда уходят токены, кто их тратит, и рубильники, чтобы это остановить.', 'Where the tokens go, who spends them, and the switches to stop it.')}</PageHeader>
+      </>)}>{t('Куда уходят токены, кто их тратит, и рубильники, чтобы это остановить.', 'Where the tokens go, who spends them, and the switches to stop it.')}</PageHeader>
       {err && <p role="alert" className="text-body text-destructive">{err}</p>}
       {!o ? <Skeleton className="h-96" /> : (
         <Columns

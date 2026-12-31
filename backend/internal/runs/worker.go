@@ -273,7 +273,8 @@ func (w *Worker) reap(ctx context.Context) {
 // collectImages removes run snapshots nobody needs any more, hourly: everything finished more than a day ago
 // (deleted runs' included: the api has no docker.sock) except the runs the rankings stand on (medianRuns: the
 // leaderboard's, Compare's and the vote pairs' run, so its preview keeps working) and each agent's median run per
-// task, limits and checks (so runs scored by older checks or outside the task's limits can still be rechecked).
+// task, limits and checks (so runs scored by older checks or outside the task's limits can still be rechecked) and the
+// runs whose previews hang on the exhibition (exhibit_works.app_url), median or not.
 func (w *Worker) collectImages(ctx context.Context) {
 	for {
 		keep := map[string]bool{}
@@ -281,6 +282,7 @@ func (w *Worker) collectImages(ctx context.Context) {
 			// By id, not the image column: a snapshot exists a moment before the column is set.
 			rows, err := tx.Query(ctx, `SELECT id FROM runs WHERE
 					status IN ('queued', 'agent', 'checking') OR finished_at IS NULL OR finished_at > now() - interval '1 day'
+					OR EXISTS (SELECT 1 FROM exhibit_works w WHERE strpos(w.app_url, substr(runs.id, 5)) > 0)
 					OR id IN (SELECT id FROM (
 						SELECT id, row_number() OVER w AS rn, count(*) OVER a AS n FROM runs
 						WHERE status = 'done' AND score IS NOT NULL AND tokens_in + tokens_out + tokens_cache_write <= token_budget
@@ -300,7 +302,7 @@ func (w *Worker) collectImages(ctx context.Context) {
 			}
 			return rows.Err()
 		})
-		for _, t := range tasks.All() {
+		for _, t := range tasks.WithUnlisted() {
 			if err != nil {
 				break
 			}
