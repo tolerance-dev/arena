@@ -471,3 +471,84 @@ html:has(.ny2 dialog[open]) { overflow: hidden; }
   .ny-tear { animation-duration: 0.01s; }
   .ny-beat { animation: none; }
 }
+
+/* The set dressing of the exhibition's third design, on /v3 (components/exhibit/v3): the page on / with a garland,
+   tickets and film strips. All of it is flat shapes in the wall's own colours. */
+.ny3 {
+  overflow-x: clip; /* the tilted ribbon and the hall numbers run past the edges */
+}
+
+/* A hall's number, as tall as the wall's title block and drawn in outline behind it. --ny-stroke is the wall's text
+   colour: the letters themselves are see-through. */
+.ny-outline {
+  color: transparent;
+  -webkit-text-stroke: 2px color-mix(in srgb, var(--ny-stroke) 24%, transparent);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* A ticket to a hall: a stub on the left, torn along a perforation between two punched notches. */
+.ny-ticket {
+  --stub: 4.75rem;
+  --notch: 8px;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--stub) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+}
+
+/* The perforated edge of a film strip, above and below a film. */
+.ny-perf {
+  height: 22px;
+  background: var(--ny-ink) repeating-linear-gradient(90deg, transparent 0 9px, var(--ny-cream) 9px 21px, transparent 21px 30px) 0 center / 30px 10px repeat-x;
+}
+
+/* The running line of everyone taking part. Two copies side by side, moved by one copy's width. */
+@keyframes ny-run {
+  to { transform: translateX(-50%); }
+}
+.ny-run {
+  animation: ny-run var(--ny-run-s, 40s) linear infinite;
+}
+
+/* Garland bulbs take turns dimming. */
+@keyframes ny-twinkle {
+  0%, 55%, 100% { opacity: 1; }
+  70%, 85% { opacity: 0.35; }
+}
+.ny-bulb {
+  animation: ny-twinkle 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.8s);
+}
+
+/* Hearts that fly off a fresh like, each its own way (--a, in turns). */
+@keyframes ny-fly {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-66px) scale(1.05); }
+}
+.ny-fly {
+  animation: ny-fly 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+/* Titles and works rise into place as they scroll into view; a browser without scroll timelines shows them still. */
+@keyframes ny-rise {
+  from { opacity: 0; translate: 0 48px; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ny-rise {
+      animation: ny-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-run,
+  .ny-bulb { animation: none; }
+  .ny-fly { display: none; }
+}
