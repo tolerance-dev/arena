@@ -72,8 +72,8 @@ function hallText(slug: HallSlug, t: T) {
     case 'duck': return {
       short: t('Утка', 'The duck'),
       title: t('Заслужить утку', 'Earn the duck'),
-      text: t('Сайт, где незнакомые люди желают друг другу хорошего. Оставил три пожелания — получил одно в ответ. Оставил пять — получил рецепт утки в духовке. Сайты настоящие: заходите и пишите.',
-        'A site where strangers wish each other well. Leave three wishes and get one back. Leave five and get a roast duck recipe. The sites are real: go in and write.'),
+      text: t('Сайт новогодних пожеланий: написал три — получил одно в ответ и рецепт утки в духовке. Сайты настоящие, заходите. Только ваши письма я никому не пересылаю, а отвечают готовыми пожеланиями: так спокойнее.',
+        'A New Year wishes site: write three and get one back, with a roast duck recipe. The sites are real, go in. Your letters aren’t passed on to anyone, though, and the replies are ready-made: it’s calmer that way.'),
     }
   }
 }

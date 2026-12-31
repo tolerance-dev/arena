@@ -1,26 +1,20 @@
 const $ = (id) => document.getElementById(id);
 
-const TEMPERATURES = [20, 60, 100, 130, 160, 180];
+const TEMPERATURES = [20, 80, 130, 180];
 const STATUSES = [
   'Духовка пока холодная. Первое письмо её включит.',
-  'Духовка греется. Ещё 2 письма, и придёт письмо вам.',
-  'Ещё одно письмо, и придёт письмо вам.',
-  'Утка подрумянилась. Ещё 2 письма до рецепта.',
-  'Осталось одно письмо до рецепта.',
+  'Духовка греется. Ещё 2 письма до ответа и рецепта.',
+  'Утка подрумянилась. Осталось одно письмо.',
   'Утка готова! Рецепт ниже.',
 ];
 const PLACEHOLDERS = [
   'Пусть в новом году…',
   'Желаю, чтобы однажды утром…',
-  'Самое хорошее, что случилось со мной за год…',
-  'Не забывайте, что…',
   'А ещё пусть за вашим столом…',
 ];
-const HOUSE_POLL_MS = 20_000;
 
 const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 let shownWish = null;
-let pollTimer;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -49,18 +43,16 @@ function reveal(section, heading) {
 function openWish() {
   $('envelope').hidden = true;
   $('postcard').hidden = false;
-  $('house-note').hidden = !shownWish.house;
 }
 
 function renderWish(wish, sealed) {
   $('arrived').hidden = !wish;
-  if (!wish || (shownWish && shownWish.text === wish.text && shownWish.house === wish.house)) return;
+  if (!wish || (shownWish && shownWish.text === wish.text)) return;
   shownWish = wish;
   $('wish-text').textContent = wish.text;
   $('wish-sign').textContent = wish.sign || 'Без подписи';
   $('envelope').hidden = !sealed;
   $('postcard').hidden = sealed;
-  $('house-note').hidden = sealed || !wish.house;
 }
 
 function renderSent(letters) {
@@ -69,7 +61,7 @@ function renderSent(letters) {
     const item = el('li');
     item.append(
       el('span', letter.text, 'hand'),
-      el('small', letter.delivered ? 'доставлено' : 'ждёт адресата', letter.delivered ? 'done' : ''),
+      el('small', 'засчитано', 'done'),
     );
     return item;
   }));
@@ -104,33 +96,21 @@ function renderRecipe(recipe) {
 }
 
 function render({ letters, wish, recipe }, { sealed = false } = {}) {
-  const count = letters.length;
+  const count = Math.min(letters.length, 3);
   document.body.dataset.count = count;
   $('temp').textContent = `${TEMPERATURES[count]} °C`;
   $('status').textContent = STATUSES[count];
-  $('garland').setAttribute('aria-label', `Отправлено писем: ${count} из 5`);
+  $('garland').setAttribute('aria-label', `Отправлено писем: ${count} из 3`);
   [...$('garland').children].forEach((bulb, i) => bulb.classList.toggle('lit', i < count));
 
-  $('form').hidden = count >= 5;
-  if (count < 5) {
-    $('text-label').textContent = `Письмо ${count + 1} из 5`;
+  $('form').hidden = count >= 3;
+  if (count < 3) {
+    $('text-label').textContent = `Письмо ${count + 1} из 3`;
     $('text').placeholder = PLACEHOLDERS[count];
   }
   renderWish(wish, sealed);
   renderSent(letters);
   renderRecipe(recipe);
-
-  // Пока показано письмо от сайта, ждём настоящее.
-  clearTimeout(pollTimer);
-  if (wish?.house) pollTimer = setTimeout(refresh, HOUSE_POLL_MS);
-}
-
-async function refresh() {
-  try {
-    render(await api('/api/me'), { sealed: true });
-  } catch {
-    pollTimer = setTimeout(refresh, HOUSE_POLL_MS);
-  }
 }
 
 $('envelope').addEventListener('click', () => {
@@ -144,7 +124,6 @@ $('form').addEventListener('submit', async (event) => {
   if ($('send').disabled) return;
   $('error').textContent = '';
   $('send').disabled = true;
-  clearTimeout(pollTimer);
   try {
     const state = await api('/api/letters', {
       method: 'POST',
@@ -153,14 +132,12 @@ $('form').addEventListener('submit', async (event) => {
     });
     $('text').value = '';
     render(state, { sealed: true });
-    if (state.letters.length === 3) reveal($('arrived'), $('arrived-title'));
-    else if (state.recipe) {
-      // Даём дверце открыться, прежде чем увести взгляд к рецепту.
-      setTimeout(() => reveal($('recipe'), $('recipe-title')), smooth === 'smooth' ? 2200 : 0);
+    if (state.recipe) {
+      // Даём дверце открыться, прежде чем увести взгляд к письму; рецепт под ним.
+      setTimeout(() => reveal($('arrived'), $('arrived-title')), smooth === 'smooth' ? 2200 : 0);
     } else $('text').focus();
   } catch (error) {
     $('error').textContent = error.message;
-    if (shownWish?.house) pollTimer = setTimeout(refresh, HOUSE_POLL_MS);
     $('text').focus();
   } finally {
     $('send').disabled = false;

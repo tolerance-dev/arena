@@ -116,8 +116,9 @@ delete it and move `/coding` back to `/`. The owner hangs works on `/admin/exhib
 previews and posters, files live in the database (20 MB each, under Caddy's 24 MB for `/api`). `make exhibit-demo` puts up made-up
 works marked ДЕМО locally (`CLEAR=1` removes them). The duck sites were made
 outside the arena and run on prod from `deploy/duck/{opus,sol}` as `duck-opus`/`duck-sol.tolerance.cc`: the models' own
-code, don't edit it. What they lack is around them: a network with only Caddy, a letter limit per address (Caddy asks
-`/api/v1/exhibit/letter`), `server.sh letters` to delete a bad letter. The arena's task `duck` (`unlisted`: left out of
+code with two changes the owner asked for: three letters earn both the wish and the recipe (the task said 3 and 5), and
+letters go to nobody, the reply is a random one from `wishes.json`. They run on a network with only Caddy, which asks
+`/api/v1/exhibit/letter` (a limit per address) before each letter. The arena's task `duck` (`unlisted`: left out of
 the ranking, votes and tournament) still runs from `/t/duck`; a run whose preview address is in a work keeps its
 snapshot (`collectImages`). Its colours are the `--ny-*` tokens.
 

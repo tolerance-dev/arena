@@ -21,22 +21,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS available ON letters(id) WHERE recipient IS NULL;
 `)
 const count = db.prepare('SELECT count(*) AS total FROM letters WHERE sender = ?')
-const inbox = db.prepare('SELECT body FROM letters WHERE recipient = ?')
 const add = db.prepare('INSERT OR IGNORE INTO letters(sender, body, normalized) VALUES (?, ?, ?)')
-const assign = db.prepare(`
-  UPDATE letters SET recipient = ?
-  WHERE id = (
-    SELECT id FROM letters WHERE recipient IS NULL AND sender <> ?
-    ORDER BY id LIMIT 1
-  ) RETURNING body
-`)
 const recipe = JSON.parse(readFileSync(new URL('./recipe.json', import.meta.url)))
+// Письма посетителей никому не уходят: в ответ приходит одно из готовых пожеланий, случайное, но всегда то же самое.
+const wishes = JSON.parse(readFileSync(new URL('./wishes.json', import.meta.url)))
+const wishFor = visitor => wishes[parseInt(visitor.slice(0, 8), 16) % wishes.length]
 
 function exchange(visitor, message) {
   db.exec('BEGIN IMMEDIATE')
   try {
     let { total } = count.get(visitor)
-    if (message && total < 5) {
+    if (message && total < 3) {
       const key = message.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
       if (!add.run(visitor, message, key).changes) {
         throw new Error('Такое послание уже отправлено. Напиши что-нибудь новое.')
@@ -45,10 +40,9 @@ function exchange(visitor, message) {
     }
     const state = { total }
     if (total >= 3) {
-      const letter = inbox.get(visitor) || assign.get(visitor, visitor)
-      state.wish = letter?.body || null
+      state.wish = wishFor(visitor)
+      state.recipe = recipe
     }
-    if (total >= 5) state.recipe = recipe
     db.exec('COMMIT')
     return state
   } catch (error) {

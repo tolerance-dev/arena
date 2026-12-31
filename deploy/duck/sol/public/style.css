@@ -260,6 +260,8 @@ h2 { margin:12px 0 19px; font-size:27px; line-height:1.25 }
   .gift span svg { width:12px }
   .track { margin-bottom:40px; gap:6vw }
   .step:not(:first-child):before { width:calc(6vw - 8px) }
+  .step#recipe { margin-left:7vw }
+  .step#recipe:before { width:calc(13vw - 8px) }
   .progress { margin-top:35px }
   #status { font-size:14px }
   dialog { padding:27px 21px }

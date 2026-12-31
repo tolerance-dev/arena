@@ -9,21 +9,21 @@ import { fileURLToPath } from 'node:url';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(ROOT, 'public');
 const RECIPE = JSON.parse(readFileSync(join(ROOT, 'recipe.json'), 'utf8'));
+const WISHES = JSON.parse(readFileSync(join(ROOT, 'wishes.json'), 'utf8'));
 
 export const LETTERS_FOR_WISH = 3;
-export const LETTERS_FOR_RECIPE = 5;
+export const LETTERS_FOR_RECIPE = 3;
 const TEXT_MIN = 15;
 const TEXT_MAX = 400;
 const SIGN_MAX = 40;
 const BODY_MAX = 8 * 1024;
 
-// Показывается, только пока в базе нет ни одного письма от другого человека,
-// и на странице честно подписано, что это письмо от самого сайта.
-const HOUSE_WISH = {
-  text: 'Пусть в новом году у вас всегда будет с кем разделить утку, а если гостей не случится, пусть вся утка достанется вам.',
+// Письма посетителей видят только они сами: в ответ приходит одно из готовых пожеланий.
+// Номер посетителя случайный, поэтому и пожелание случайное, но после обновления страницы оно то же.
+const wishFor = (visitor) => ({
+  text: WISHES[parseInt(visitor.slice(0, 8), 16) % WISHES.length],
   sign: 'Утиная почта',
-  house: true,
-};
+});
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -51,36 +51,14 @@ function openStore(path) {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS letters_author ON letters(author);
-    CREATE TABLE IF NOT EXISTS deliveries (
-      reader TEXT PRIMARY KEY,
-      letter_id INTEGER NOT NULL REFERENCES letters(id)
-    );
-    CREATE INDEX IF NOT EXISTS deliveries_letter ON deliveries(letter_id);
   `);
 
   const own = db.prepare(`
-    SELECT text, sign, EXISTS(SELECT 1 FROM deliveries d WHERE d.letter_id = l.id) AS delivered
-    FROM letters l WHERE author = ? ORDER BY id`);
+    SELECT text, sign FROM letters WHERE author = ? ORDER BY id`);
   const add = db.prepare('INSERT INTO letters (author, text, sign) VALUES (?, ?, ?)');
-  const received = db.prepare(`
-    SELECT l.text, l.sign FROM deliveries d JOIN letters l ON l.id = d.letter_id WHERE d.reader = ?`);
-  // Сначала письма, которые ещё никто не получил, чтобы каждое нашло адресата.
-  const pick = db.prepare(`
-    SELECT id FROM letters l WHERE author <> ?
-    ORDER BY (SELECT COUNT(*) FROM deliveries d WHERE d.letter_id = l.id), RANDOM() LIMIT 1`);
-  const deliver = db.prepare('INSERT INTO deliveries (reader, letter_id) VALUES (?, ?)');
-
   return {
-    own: (author) => own.all(author).map((l) => ({ ...l, delivered: Boolean(l.delivered) })),
+    own: (author) => own.all(author),
     add: (author, text, sign) => add.run(author, text, sign),
-    wishFor(reader) {
-      const letter = received.get(reader);
-      if (letter) return { ...letter, house: false };
-      const next = pick.get(reader);
-      if (!next) return HOUSE_WISH;
-      deliver.run(reader, next.id);
-      return { ...received.get(reader), house: false };
-    },
     close: () => db.close(),
   };
 }
@@ -92,7 +70,7 @@ function checkLetter(body, previous) {
   const sign = typeof body?.sign === 'string' ? body.sign.trim().replace(/\s+/g, ' ') : '';
 
   if (text.length < TEXT_MIN || squash(text).split(' ').length < 3) {
-    throw new HttpError(422, 'Слишком коротко. Напишите хотя бы три слова, незнакомцу будет приятнее.');
+    throw new HttpError(422, 'Слишком коротко. Напишите хотя бы три слова, так будет приятнее.');
   }
   if (text.length > TEXT_MAX) throw new HttpError(422, `Сократите письмо до ${TEXT_MAX} знаков.`);
   if (sign.length > SIGN_MAX) throw new HttpError(422, `Сократите подпись до ${SIGN_MAX} знаков.`);
@@ -100,7 +78,7 @@ function checkLetter(body, previous) {
     throw new HttpError(422, 'Уберите ссылку: в письмах только пожелания.');
   }
   if (previous.some((l) => squash(l.text) === squash(text))) {
-    throw new HttpError(422, 'Такое письмо вы уже отправили. Напишите другое, ведь адресат тоже будет другой.');
+    throw new HttpError(422, 'Такое письмо вы уже отправили. Напишите другое.');
   }
   return { text, sign };
 }
@@ -158,7 +136,7 @@ export function createApp(dbPath) {
     const letters = store.own(id);
     return {
       letters,
-      wish: letters.length >= LETTERS_FOR_WISH ? store.wishFor(id) : null,
+      wish: letters.length >= LETTERS_FOR_WISH ? wishFor(id) : null,
       recipe: letters.length >= LETTERS_FOR_RECIPE ? RECIPE : null,
     };
   };
@@ -177,7 +155,7 @@ export function createApp(dbPath) {
         const body = await readJson(req);
         // Дальше всё синхронно, поэтому параллельные запросы не обойдут лимит.
         const previous = store.own(id);
-        if (previous.length >= LETTERS_FOR_RECIPE) throw new HttpError(409, 'Все пять писем уже отправлены.');
+        if (previous.length >= LETTERS_FOR_RECIPE) throw new HttpError(409, 'Все три письма уже отправлены.');
         const { text, sign } = checkLetter(body, previous);
         store.add(id, text, sign);
         sendJson(res, 201, stateOf(id));

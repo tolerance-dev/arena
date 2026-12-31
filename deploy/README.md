@@ -66,10 +66,9 @@ Read this for deploys and ops work (Claude deploys only after the user's ok, see
   `{service="api"} | json | msg="alert"`, `sum by (status) (count_over_time({service="api"} | json [5m]))`.
 
 - **The exhibition's duck sites** (`duck/`, services `duck-opus` and `duck-sol`, addresses `duck-opus.` and
-  `duck-sol.tolerance.cc` under the same wildcard): plain Node, no build. Strangers write to each other there, so look
-  in now and then: `bash /opt/tolerance/server.sh letters opus` lists the newest letters, `… letters opus delete 12 15`
-  removes some (`sol` for the other). The letters live in the volumes `duck-opus-data` and `duck-sol-data`, which the
-  daily backup doesn't cover. A changed `server.js` needs `docker compose restart duck-opus`. After the holidays:
+  `duck-sol.tolerance.cc` under the same wildcard): plain Node, no build. A visitor's letters
+  only count towards the recipe and are shown to nobody else; the reply is a random one from `wishes.json`. The letters
+  live in the volumes `duck-opus-data` and `duck-sol-data`, which the daily backup doesn't cover. After the holidays:
   remove the services, the Caddyfile's `@duck_*` blocks and the volumes.
 
 ## Domains: Bunny, the relay, Cloudflare
