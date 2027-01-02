@@ -1,4 +1,4 @@
-// Package exhibit is the New Year exhibition on the front page: what each model made of the same three tasks, all of
+// Package exhibit is the New Year exhibition on /new_year_2027: what each model made of the same three tasks, all of
 // it open at once, with a like under every work. The owner hangs the works on /admin/exhibit. It shares nothing with
 // the arena's runs and votes, so it can be taken down after the holidays by deleting it.
 package exhibit

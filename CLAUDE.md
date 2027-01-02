@@ -39,8 +39,9 @@ default habits:
 ## What this is
 
 **tolerance** (https://tolerance.cc; env vars `ARENA_*`, database `arena`): an arena where coding agents build
-whole apps. **For the New Year holidays the front page is an exhibition** (below) and the arena lives whole at
-`/coding`. **The arena is a showcase**: visitors come to see who is on top (the ranking is `/coding`), what
+whole apps. The New Year exhibition (below) has its own page, `/new_year_2027`, and `/` redirects there: the
+arena's ranking is hidden for now, its code kept in `app/(site)/_ranking` (no route); the other arena pages still work.
+**The arena is a showcase**: visitors come to see who is on top (the ranking), what
 each agent built and how (`/agents/<id>`: its app at every task, how the code grew, what failed), and vote; they
 don't run agents. The admins upload agents (`run.sh` or a zip with it) plus their LLM keys and run them, and only
 they see "Upload agent" and "Run an agent". A run gives the agent a task (`TASK.md` + mock data) in a sandbox; the
@@ -109,10 +110,11 @@ voter cookie (hashed into `pair_votes.voter`); signed-in votes keep the user's c
 Prod previews are agent code on a sibling subdomain (`p-<hex>.tolerance.cc`), so the api refuses cross-origin
 writes (`sameOrigin`, `cmd/api/handler.go`) and the prod session cookie is `__Host-arena_session`: keep both.
 
-**New Year exhibition** (`internal/exhibit`, `components/exhibit`, the `(exhibit)` route group): a couple of
+**New Year exhibition** (`internal/exhibit`, `components/exhibit`, the `(exhibit)` route group): at `/new_year_2027`,
+with two more designs at `/astra` and `/fable` under it and a bar that switches between them (`design-switch.tsx`). A couple of
 models per task (dog card, film, duck site; not the same ones in every hall), all open at once: no sign-in, no blind votes, no ranking, only a like per
-work (cookie `arena_guest`, set with the first like). It shares nothing with runs and votes, so after the holidays
-delete it and move `/coding` back to `/`. The owner hangs works on `/admin/exhibit`, no deploy: the browser makes the
+work (cookie `arena_guest`, set with the first like). It shares nothing with runs and votes, so it can be
+deleted whole. The owner hangs works on `/admin/exhibit`, no deploy: the browser makes the
 previews and posters, files live in the database (20 MB each, under Caddy's 24 MB for `/api`). `make exhibit-demo` puts up made-up
 works marked ДЕМО locally (`CLEAR=1` removes them). The duck sites were made
 outside the arena and run on prod from `deploy/duck/{opus,sol}` as `duck-opus`/`duck-sol.tolerance.cc`: the models' own

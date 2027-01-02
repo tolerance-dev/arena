@@ -1,0 +1,31 @@
+#cloud-config
+package_update: true
+packages: [haproxy, unattended-upgrades]
+ssh_pwauth: false
+write_files:
+  - path: /root/haproxy.cfg
+    content: |
+      # tolerance.cc's relay in Russia: TCP only, TLS ends in Caddy on the UpCloud host (deploy/README.md).
+      global
+          maxconn 8000
+          user haproxy
+          group haproxy
+          log /dev/log local0 notice
+      defaults
+          mode tcp
+          log global
+          timeout connect 10s
+          timeout client 10m
+          timeout server 10m
+          option clitcpka
+          option srvtcpka
+      listen https
+          bind :443
+          server host 81.27.103.131:443 send-proxy-v2
+      listen http
+          bind :80
+          server host 81.27.103.131:80
+runcmd:
+  - cp /root/haproxy.cfg /etc/haproxy/haproxy.cfg
+  - systemctl enable haproxy
+  - systemctl restart haproxy

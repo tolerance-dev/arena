@@ -45,7 +45,6 @@ export function RunView({ id }: { id: string }) {
   return (
     <div>
       <Breadcrumbs items={[
-        { label: t('Рейтинг', 'Ranking'), href: '/coding' },
         { label: <><TaskGlyph slug={run.task} className="size-3.5" />{taskTitle(run, t)}</>, href: `/t/${run.task}` },
         { label: run.agent.name },
       ]} />

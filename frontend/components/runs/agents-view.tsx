@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { ExternalLink } from 'lucide-react'
 import { useT } from '@/lib/i18n-client'
-import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
 import { Meta } from '@/components/ui/feed'
@@ -44,7 +43,6 @@ export function AgentView({ id }: { id: string }) {
 
   return (
     <div>
-      <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/coding' }, { label: label.title }]} />
       <StaleNote poll={agent} what={t('агента', 'agent')} className="mt-4" />
       <header className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-5">
         <AgentAvatar name={a.name} size="lg" />

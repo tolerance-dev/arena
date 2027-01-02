@@ -322,7 +322,7 @@
   outline-color: currentColor;
 }
 
-/* The exhibition's new design on /v2 (components/exhibit/v2), next to the one on / until one of them is dropped. It
+/* The exhibition's design on /new_year_2027/astra (components/exhibit/astra), next to the other two until one of them is dropped. It
    recolours the --ny-* tokens for itself; the same in either system theme. */
 @theme inline {
   --color-ny-gold: var(--ny-gold);
@@ -472,7 +472,7 @@ html:has(.ny2 dialog[open]) { overflow: hidden; }
   .ny-beat { animation: none; }
 }
 
-/* The set dressing of the exhibition's third design, on /v3 (components/exhibit/v3): the page on / with a garland,
+/* The set dressing of the exhibition's third design, on /new_year_2027/fable (components/exhibit/fable): the first one with a garland,
    tickets and film strips. All of it is flat shapes in the wall's own colours. */
 .ny3 {
   overflow-x: clip; /* the tilted ribbon and the hall numbers run past the edges */

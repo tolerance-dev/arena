@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = t('Нейросети встречают Новый год', 'AIs ring in the New Year')
   const description = t('Нейросети получили три задания: поздравить собаку, снять кино про праздник и сделать сайт, где можно заслужить рецепт утки. Смотрите, что вышло.',
     'AIs got three tasks: greet a dog, shoot a holiday film and build a site where you can earn a duck recipe. See what they made.')
-  return { title: { absolute: title }, description, openGraph: { title, description, url: '/' } }
+  return { title: { absolute: title }, description, openGraph: { title, description, url: '/new_year_2027' } }
 }
 
 // The works come with the page (cached for a minute, so a crowd from an article costs the api nothing); the browser

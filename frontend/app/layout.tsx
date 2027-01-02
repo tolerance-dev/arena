@@ -9,7 +9,7 @@ import { getLocale, getT } from '@/lib/i18n-server'
 // Inter, as on linear.app: the UI text; titles and big numbers use the serif below.
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' })
 // Display headings and big numerals (`serif`), the editorial voice the agents' own apps use.
-// Not preloaded: the front page (the New Year exhibition) uses neither this nor the mono font.
+// Not preloaded: the New Year exhibition uses neither this nor the mono font.
 const serif = Source_Serif_4({ subsets: ['latin', 'cyrillic'], variable: '--font-source-serif', preload: false })
 // Code, logs and file paths only.
 const jetbrains = JetBrains_Mono({ subsets: ['latin', 'cyrillic'], variable: '--font-jetbrains', preload: false })

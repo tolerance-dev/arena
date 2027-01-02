@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { ArrowRight, Download, ExternalLink, FileJson, Scale } from 'lucide-react'
 import { Markdown } from '@/components/markdown'
 import { SectionTitle } from '@/components/page-header'
-import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { AsideBlock, Columns } from '@/components/ui/columns'
 import { EmptyState, Skeleton } from '@/components/ui/empty-state'
@@ -39,7 +38,6 @@ export function TaskView({ slug }: { slug: string }) {
 
   return (
     <div>
-      <Breadcrumbs items={[{ label: t('Рейтинг', 'Ranking'), href: '/coding' }, { label: title }]} />
       <StaleNote poll={poll} what={t('задание', 'task')} className="mt-4" />
       <header className="mt-4 rounded-xl border border-border bg-card p-4 sm:mt-6 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

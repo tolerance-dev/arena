@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, Clapperboard, FileText, Globe, Images, Maximize2, Menu, PanelsTopLeft, Play, Snowflake, X } from 'lucide-react'
 import { Brand } from '@/components/brand'
-import { HolidayCalendar } from '@/components/exhibit/v2/calendar'
-import { LikeButton } from '@/components/exhibit/v2/like-button'
-import { Snow } from '@/components/exhibit/v2/snow'
+import { HolidayCalendar } from '@/components/exhibit/astra/calendar'
+import { LikeButton } from '@/components/exhibit/astra/like-button'
+import { Snow } from '@/components/exhibit/astra/snow'
 import { api } from '@/lib/api'
 import type { Exhibition, ExhibitHall, ExhibitWork, HallSlug } from '@/lib/exhibit'
 import { usd } from '@/lib/format'
@@ -123,7 +123,7 @@ function Hero() {
           <button type="button" popoverTarget="ny-menu" className="flex size-10 cursor-pointer items-center justify-center md:hidden"
             aria-label={t('Залы выставки', 'Exhibition halls')}><Menu aria-hidden className="size-6" /></button>
           <nav id="ny-menu" popover="auto" aria-label={t('Залы выставки', 'Exhibition halls')}
-            className="fixed inset-auto top-16 right-[6%] w-48 rounded-2xl border border-white/20 bg-ny-ink p-3 px-5 text-white shadow-xl md:hidden">
+            className="fixed inset-auto top-29 right-[6%] w-48 rounded-2xl border border-white/20 bg-ny-ink p-3 px-5 text-white shadow-xl md:hidden">
             <HallLinks />
           </nav>
         </div>
