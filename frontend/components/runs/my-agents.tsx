@@ -132,7 +132,7 @@ function DeleteAccount() {
     if (!armed) return setArmed(true)
     try {
       await del('/me')
-      window.location.assign('/coding')
+      window.location.assign('/')
     } catch (e) {
       setErr(errorText(e, t))
     }

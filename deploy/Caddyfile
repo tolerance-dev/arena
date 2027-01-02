@@ -3,13 +3,13 @@
 # made by hand on the server are overwritten on the next deploy.
 {
 	servers {
-		# Russian visitors come through the relay on Selectel (139.100.217.119, deploy/README.md): it passes TCP
+		# Russian visitors come through the relay on Selectel (185.184.55.172, deploy/README.md): it passes TCP
 		# here with PROXY protocol v2, so Caddy still terminates TLS and sees the real client. Only the relay may
 		# send the header; everyone else connects as usual.
 		listener_wrappers {
 			proxy_protocol {
 				timeout 5s
-				allow 139.100.217.119/32
+				allow 185.184.55.172/32
 				fallback_policy skip
 			}
 			tls

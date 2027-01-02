@@ -5,7 +5,7 @@
 export default function handleQuery(query) {
     var country = query.request.geoLocation.country;
     if (country === "RU") {
-        return new ARecord("139.100.217.119", 60);
+        return new ARecord("185.184.55.172", 60);
     }
     return new ARecord("81.27.103.131", 60);
 }

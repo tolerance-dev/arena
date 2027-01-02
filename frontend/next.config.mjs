@@ -8,12 +8,13 @@ const nextConfig = {
   experimental: { proxyClientMaxBodySize: '24mb' },
   // The browser always talks to /api on the site's own origin; Next proxies
   // it to the Go API so the session cookie is first-party everywhere.
-  // The New Year exhibition holds the front page; the arena's own front page, the ranking, is /coding.
-  // Not permanent: browsers would remember it after the arena moves back.
+  // The front page is the New Year exhibition while the arena's ranking is hidden (app/(site)/_ranking). Not permanent:
+  // browsers would remember it. /v2 and /v3 are the old addresses of the exhibition's other designs.
   async redirects() {
     return [
-      { source: '/leaderboard', destination: '/coding', permanent: false },
-      { source: '/agents', destination: '/coding', permanent: false },
+      { source: '/', destination: '/new_year_2027', permanent: false },
+      { source: '/v2', destination: '/new_year_2027/astra', permanent: false },
+      { source: '/v3', destination: '/new_year_2027/fable', permanent: false },
     ]
   },
   async rewrites() {

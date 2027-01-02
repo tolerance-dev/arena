@@ -61,8 +61,8 @@ export function ExhibitAdmin() {
   }
   return (
     <div className="max-w-[900px] space-y-12">
-      <PageHeader title={t('Выставка', 'Exhibition')} actions={<Button variant="outline" render={<Link href="/" />} nativeButton={false}>{t('Посмотреть на сайте', 'See it on the site')}</Button>}>
-        {t('Работы на главной странице. Изменения видны посетителям сразу, превью ссылок и первая отрисовка обновляются в течение минуты.', 'The works on the front page. Visitors see changes at once; the first render catches up within a minute.')}
+      <PageHeader title={t('Выставка', 'Exhibition')} actions={<Button variant="outline" render={<Link href="/new_year_2027" />} nativeButton={false}>{t('Посмотреть на сайте', 'See it on the site')}</Button>}>
+        {t('Работы на странице /new_year_2027. Изменения видны посетителям сразу, превью ссылок и первая отрисовка обновляются в течение минуты.', 'The works on /new_year_2027. Visitors see changes at once; the first render catches up within a minute.')}
       </PageHeader>
       {err && <p role="alert" className="text-body text-destructive">{err}</p>}
       {!data ? <Skeleton className="h-96" /> : data.halls.map((h) => <HallBlock key={h.slug} hall={h} reload={load} />)}

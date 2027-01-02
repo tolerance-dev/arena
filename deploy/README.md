@@ -81,7 +81,7 @@ the proxy); now DNS is Bunny and Russia goes through a relay inside Russia (#184
 visitor ── DNS: tolerance.cc? ──► Bunny (kiki/coco.bunny.net, script tolerance-geo)
                                      │ country == RU          │ everyone else (VPN users included)
                                      ▼                        ▼
-                         139.100.217.119 (Selectel)     81.27.103.131 (UpCloud)
+                         185.184.55.172 (Selectel)     81.27.103.131 (UpCloud)
                          HAProxy, TCP only ──────────────► Caddy: TLS, routing ──► web / api / gateway (previews)
                          443 with PROXY v2, 80 as is
 ```
@@ -102,13 +102,16 @@ visitor ── DNS: tolerance.cc? ──► Bunny (kiki/coco.bunny.net, script t
 - Check what Bunny answers: `dig +short tolerance.cc @kiki.bunny.net` (this host) and, as if from Russia,
   `dig +short +subnet=95.163.0.0/24 tolerance.cc @kiki.bunny.net` (the relay).
 
-**The relay** (`139.100.217.119`, Selectel VM `tolerance-relay`: project "My First Project", ru-1b, SL1.1-1024 +
+**The relay** (`185.184.55.172`, Selectel VM `tolerance-relay`: project "My First Project", ru-1b, SL1.1-1024 +
 8 GB basic disk; SSH as root with the owner's key, from an address Selectel lets in). Selectel to UpCloud is a clean
 datacenter link, so the 16 KB choke doesn't apply. HAProxy passes TCP 443 to this host with PROXY protocol v2 and
 TCP 80 as is. TLS ends here, not there: the relay holds no certificate or secret. Caddy trusts the PROXY header only
 from the relay's IP (`listener_wrappers` in the Caddyfile), so the api and logs see the real client; HTTP/3 is
-off because the relay carries TCP only. The Selectel account is prepaid in rubles: keep the balance up or Russia
-loses the site. Relay down → change the script to return `81.27.103.131` for everyone (Russia then needs a VPN
+off because the relay carries TCP only. The Selectel account is prepaid in rubles (about 1450 a month):
+when it runs out, Selectel deletes the VM, its disk and its address, and Russia loses the site. That happened on
+2026-11-16 and nobody noticed until 2027-01-02. To build it again: an SL1.1-1024 VM with Ubuntu 24.04 in `relay-net`,
+security group `relay`, a router to `external-network`, a floating IP and `relay-cloud-init.yaml` as user data; the old
+address can't be had back. Relay down → change the script to return `81.27.103.131` for everyone (Russia then needs a VPN
 again until it's back). A new relay IP → change it in the script, `bunny-geo.js` and the Caddyfile's `allow`.
 
 **Cloudflare** — what's left:

@@ -111,7 +111,7 @@ seed: .env docker images db migrate
 		ARENA_APP_DATABASE_URL="postgres://arena_app:$(ARENA_APP_ROLE_PASSWORD)@127.0.0.1:$(PG_PORT)/arena?sslmode=disable" \
 		ARENA_TASKS_HIDDEN_DIR="$(ARENA_TASKS_HIDDEN_DIR)" go run ./cmd/seed)
 
-# Made-up works marked ДЕМО for the New Year exhibition, to see the front page full (needs make dev running).
+# Made-up works marked ДЕМО for the New Year exhibition, to see /new_year_2027 full (needs make dev running).
 # CLEAR=1 takes them down.
 exhibit-demo:
 	@WEB_PORT=$(WEB_PORT) API_PORT=$(API_PORT) bash dev/exhibit-demo.sh $(if $(CLEAR),--clear)

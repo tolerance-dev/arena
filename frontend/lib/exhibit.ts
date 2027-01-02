@@ -1,4 +1,4 @@
-// The New Year exhibition on the front page (backend: internal/exhibit).
+// The New Year exhibition on /new_year_2027 (backend: internal/exhibit).
 export interface ExhibitFile { hash: string; url: string; type: string; w?: number; h?: number }
 
 export interface ExhibitWork {
